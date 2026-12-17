@@ -1,191 +1,490 @@
 class_name HueView
-extends Control
-## Draws the board, conveyor, tray and lanes, and forwards taps to HueGame.
+extends VBoxContainer
+## Game screen: HUD, board, message line, tray, lanes and action bar.
+## Holds the HueGame and its step clock; every child only reads state.
 
 signal finished(won: bool, stars: int, text: String)
 
-const RING_PAD_CELLS: float = 1.6
-const BOARD_SHARE: float = 0.6
-const ROLLER_FRONT: float = 140.0
-const ROLLER_BACK: float = 100.0
-const LANE_SHOW: int = 4
-const POP_TIME: float = 0.3
-const END_DELAY: float = 0.6
+const LANE_H: int = 170
+const SLOT: int = 140
+const QUEUE_H: int = 80
+const END_DELAY: float = 1.1
+const TOAST_TIME: float = 2.6
+const TIP_TIME: float = 7.0
+const HINTS_PER_TRY: int = 3
+const RUN_GAP: float = 1.0
+const SAY_GAP: float = 1.5
+const FAST_FACTOR: float = 0.55
+const LANE_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4]
+const TRAY_KEYS: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T]
 
 var game: HueGame
+var level: HueLevel
+var level_set: HueLevelSet
+var level_index: int = 0
 var colors: PackedColorArray
-var pin_color: Color
 var step_seconds: float = 0.07
+var hints_left: int = HINTS_PER_TRY
+
+var board: HueBoardView
+var progress: ProgressBar
+var progress_label: Label
+var belt_label: Label
+var message: Label
+var tray_label: Label
+var live: Label
+var lane_buttons: Array[HueRollerButton] = []
+var lane_queues: Array[HueQueue] = []
+var tray_buttons: Array[HueRollerButton] = []
+var hint_button: IconButton
+var speed_button: IconButton
 
 var _acc: float = 0.0
-var _cell: float = 40.0
-var _origin: Vector2 = Vector2.ZERO
-var _belt_off: float = 40.0
-var _tray_rects: Array[Rect2] = []
-var _lane_rects: Array[Rect2] = []
-var _pops: Array[Dictionary] = []
 var _ended: bool = false
 var _end_timer: float = 0.0
+var _toast: float = 0.0
+var _tip: float = 0.0
+var _tip_text: String = ""
+var _run: int = 0
+var _run_gap: float = 0.0
+var _said: Dictionary = {}
+var _say_gap: float = 0.0
+var _launched_once: bool = false
+var _overflow: HueGame.Roller
+var _reduce: bool = false
 
 
-func setup(level: HueLevel, set: HueLevelSet) -> void:
-	game = HueGame.new(level, set.letters)
-	colors = set.colors
-	pin_color = set.pin_color
-	step_seconds = set.step_seconds
-	mouse_filter = Control.MOUSE_FILTER_STOP
+func setup(lvl: HueLevel, set_: HueLevelSet, index: int = 0) -> void:
+	level = lvl
+	level_set = set_
+	level_index = index
+	colors = set_.colors
+	step_seconds = set_.step_seconds
+	game = HueGame.new(lvl, set_.letters)
 
 
 func _ready() -> void:
-	resized.connect(_layout)
-	_layout()
+	add_theme_constant_override("separation", Ui.GAP_M)
+	_reduce = Save.flag("reduce_motion", false)
+	_build()
+	_refresh()
+	_intro_tips()
 
 
-func _layout() -> void:
-	var b: HueBoard = game.board
-	var board_h: float = size.y * BOARD_SHARE
-	_cell = minf(size.x / (b.w + RING_PAD_CELLS * 2.0), board_h / (b.h + RING_PAD_CELLS * 2.0))
-	_belt_off = _cell * 0.85
-	var bw: float = _cell * b.w
-	_origin = Vector2((size.x - bw) * 0.5, _cell * RING_PAD_CELLS)
-	var below: float = _origin.y + _cell * (b.h + RING_PAD_CELLS)
-	var slot: float = minf(ROLLER_FRONT, (size.x - Ui.GAP * (game.tray_size + 1)) / game.tray_size)
-	_tray_rects.clear()
-	var tray_w: float = slot * game.tray_size + Ui.GAP * (game.tray_size - 1)
+func _build() -> void:
+	var hud: HBoxContainer = Ui.hbox(Ui.GAP_M)
+	var bar_box: Control = Control.new()
+	bar_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar_box.custom_minimum_size = Vector2(0, 64)
+	progress = ProgressBar.new()
+	progress.show_percentage = false
+	progress.set_anchors_preset(Control.PRESET_FULL_RECT)
+	progress.max_value = game.board.tiles_left()
+	progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_box.add_child(progress)
+	progress_label = Ui.label("", Ui.FONT_SMALL, Ui.TEXT)
+	progress_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	progress_label.add_theme_color_override("font_outline_color", Ui.BG)
+	progress_label.add_theme_constant_override("outline_size", 8)
+	bar_box.add_child(progress_label)
+	hud.add_child(bar_box)
+	belt_label = Ui.label("", Ui.FONT_SMALL, Ui.MUTED)
+	belt_label.custom_minimum_size = Vector2(250, 0)
+	hud.add_child(belt_label)
+	add_child(hud)
+
+	board = HueBoardView.new()
+	board.game = game
+	board.colors = colors
+	board.pin_color = level_set.pin_color
+	board.symbols_on_tiles = Save.flag("symbols", false)
+	board.aim_lines = Save.flag("aim", true)
+	board.reduce_motion = _reduce
+	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	board.focus_mode = Control.FOCUS_NONE
+	add_child(board)
+
+	message = Ui.label("", Ui.FONT_SMALL, Ui.MUTED)
+	message.custom_minimum_size = Vector2(0, 84)
+	add_child(message)
+
+	var tray_row: HBoxContainer = Ui.hbox(Ui.GAP_M)
+	tray_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tray_label = Ui.label("", Ui.FONT_TINY, Ui.MUTED)
+	tray_label.custom_minimum_size = Vector2(170, 0)
+	tray_row.add_child(tray_label)
 	for i: int in game.tray_size:
-		_tray_rects.append(Rect2(Vector2((size.x - tray_w) * 0.5 + i * (slot + Ui.GAP), below + 70.0), Vector2(slot, slot)))
-	_lane_rects.clear()
-	var lane_w: float = size.x / game.lanes.size()
-	var lane_top: float = below + 70.0 + slot + 110.0
+		var b: HueRollerButton = HueRollerButton.new()
+		b.slot_style = true
+		b.colors = colors
+		b.still = _reduce
+		b.custom_minimum_size = Vector2(SLOT, SLOT)
+		var idx: int = i
+		b.pressed.connect(func() -> void: _try_tray(idx))
+		tray_row.add_child(b)
+		tray_buttons.append(b)
+	add_child(tray_row)
+
+	var lanes_row: HBoxContainer = Ui.hbox(Ui.GAP_M)
 	for i: int in game.lanes.size():
-		_lane_rects.append(Rect2(Vector2(lane_w * i + (lane_w - ROLLER_FRONT) * 0.5, lane_top), Vector2(ROLLER_FRONT, ROLLER_FRONT)))
-	queue_redraw()
+		var col: VBoxContainer = Ui.vbox(Ui.GAP_S)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b: HueRollerButton = HueRollerButton.new()
+		b.colors = colors
+		b.still = _reduce
+		b.custom_minimum_size = Vector2(0, LANE_H)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var idx: int = i
+		b.pressed.connect(func() -> void: _try_lane(idx))
+		col.add_child(b)
+		var q: HueQueue = HueQueue.new()
+		q.colors = colors
+		q.custom_minimum_size = Vector2(0, QUEUE_H)
+		q.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(q)
+		lanes_row.add_child(col)
+		lane_buttons.append(b)
+		lane_queues.append(q)
+	add_child(lanes_row)
+
+	var actions: HBoxContainer = Ui.hbox(Ui.GAP)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_child(Ui.icon_button("restart", "Restart picture", restart))
+	hint_button = Ui.icon_button("hint", "Hint", show_hint)
+	actions.add_child(hint_button)
+	speed_button = Ui.icon_button("slow", "Belt speed", toggle_speed)
+	actions.add_child(speed_button)
+	add_child(actions)
+
+	live = Ui.label("", Ui.FONT_TINY, Color(0, 0, 0, 0))
+	live.custom_minimum_size = Vector2(0, 1)
+	live.accessibility_live = DisplayServer.LIVE_POLITE
+	live.clip_text = true
+	add_child(live)
+
+	if not lane_buttons.is_empty():
+		lane_buttons[0].grab_focus.call_deferred()
+
+
+func _step_time() -> float:
+	return step_seconds * (FAST_FACTOR if Save.flag("fast", false) else 1.0)
 
 
 func _process(delta: float) -> void:
+	_toast = maxf(0.0, _toast - delta)
+	_tip = maxf(0.0, _tip - delta)
+	_run_gap = maxf(0.0, _run_gap - delta)
+	if _run_gap <= 0.0:
+		_run = 0
+	_say_gap -= delta
+	if _say_gap <= 0.0 and not _said.is_empty():
+		_flush_said()
+	if _toast <= 0.0 and message.has_meta("toast"):
+		message.remove_meta("toast")
+		_show_message()
+	elif _tip <= 0.0 and message.text == _tip_text and _tip_text != "":
+		_tip_text = ""
+		_show_message()
 	if _ended:
 		_end_timer -= delta
 		if _end_timer <= 0.0 and _end_timer > -1.0:
 			_end_timer = -2.0
-			var won: bool = game.state == HueGame.State.WON
-			finished.emit(won, game.stars(), "Tray peaked at %d of %d." % [game.most_in_tray, game.tray_size] if won else "The tray overflowed.")
+			_emit_end()
 		return
+	var st: float = _step_time()
 	if not game.belt.is_empty():
 		_acc += delta
-		while _acc >= step_seconds:
-			_acc -= step_seconds
-			game.step()
-			_collect_hits()
+		while _acc >= st:
+			_acc -= st
+			_do_step()
 			if game.state != HueGame.State.PLAYING:
 				break
 	else:
 		_acc = 0.0
-	for p: Dictionary in _pops:
-		p["t"] = float(p["t"]) - delta
-	_pops = _pops.filter(func(p: Dictionary) -> bool: return float(p["t"]) > 0.0)
+	board.frac = clampf(_acc / st, 0.0, 1.0)
 	if game.state != HueGame.State.PLAYING:
-		_ended = true
-		_end_timer = END_DELAY
-	queue_redraw()
+		_finish()
 
 
-func _collect_hits() -> void:
-	for c: Vector2i in game.hits:
-		_pops.append({"cell": c, "t": POP_TIME})
-	if not game.hits.is_empty():
-		Sfx.play("good")
-
-
-func _gui_input(event: InputEvent) -> void:
-	var mb: InputEventMouseButton = event as InputEventMouseButton
-	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT or game.state != HueGame.State.PLAYING:
+func _do_step() -> void:
+	var cells: PackedInt32Array = game.board.cells.duplicate()
+	var belt_before: Array = game.belt.duplicate()
+	var tray_before: int = game.tray.size()
+	game.step()
+	_after_change(cells)
+	if game.state == HueGame.State.LOST:
+		_overflow = HueCoach.overflow_roller(belt_before, game)
 		return
-	for i: int in _tray_rects.size():
-		if i < game.tray.size() and _tray_rects[i].grow(Ui.GAP * 0.5).has_point(mb.position):
-			_launched(game.launch_tray(i))
-			return
-	for i: int in _lane_rects.size():
-		if _lane_rects[i].grow(Ui.GAP).has_point(mb.position) and not game.lanes[i].is_empty():
-			_launched(game.launch_lane(i))
-			return
+	if game.tray.size() > tray_before:
+		var pressure: int = HueCoach.tray_pressure(game)
+		Sfx.play("warn" if pressure > 0 else "pop")
+		if pressure > 0:
+			Sfx.buzz(30)
+			_say(HueCoach.tray_text(game))
+		_tip_once("tray", "Leftover paint waits in the tray. Fill it and the picture is lost.")
 
 
-func _launched(ok: bool) -> void:
-	if ok:
-		Sfx.play("tap")
-		Sfx.buzz()
-		_collect_hits()
-		_acc = 0.0
+## Compares the board before and after a launch or step and plays the effects.
+func _after_change(before: PackedInt32Array) -> void:
+	var b: HueBoard = game.board
+	var wiped: Dictionary = {}
+	for i: int in before.size():
+		var was: int = before[i]
+		if b.cells[i] != HueBoard.EMPTY or was == HueBoard.EMPTY:
+			continue
+		var c: Vector2i = Vector2i(i % b.w, floori(float(i) / b.w))
+		if was == HueBoard.PIN:
+			board.add_pin_pop(c)
+		else:
+			board.add_wipe(c, was)
+			wiped[was] = int(wiped.get(was, 0)) + 1
+	if not wiped.is_empty():
+		Sfx.play("good", Sfx.pentatonic(_run))
+		_run += 1
+		_run_gap = RUN_GAP
+		for k: int in wiped:
+			_said[k] = int(_said.get(k, 0)) + int(wiped[k])
+		_tip_once("wipe", "A roller wipes the first tile it sees, when the colours match.")
+	_refresh()
+
+
+func _try_lane(i: int) -> void:
+	var block: HueCoach.Block = HueCoach.lane_block(game, i)
+	if block != HueCoach.Block.NONE:
+		_refuse(lane_buttons[i], block)
+		return
+	var cells: PackedInt32Array = game.board.cells.duplicate()
+	game.launch_lane(i)
+	_launched(lane_buttons[i], cells)
+
+
+func _try_tray(i: int) -> void:
+	var block: HueCoach.Block = HueCoach.tray_block(game, i)
+	if block != HueCoach.Block.NONE:
+		if block != HueCoach.Block.EMPTY:
+			_refuse(tray_buttons[i], block)
+		return
+	var cells: PackedInt32Array = game.board.cells.duplicate()
+	game.launch_tray(i)
+	_launched(tray_buttons[i], cells)
+
+
+func _launched(b: HueRollerButton, cells: PackedInt32Array) -> void:
+	Sfx.play("tap")
+	Sfx.buzz(15)
+	b.squash()
+	_acc = 0.0
+	_clear_hint()
+	if not _launched_once:
+		_launched_once = true
+		for lb: HueRollerButton in lane_buttons:
+			lb.highlighted = false
+	_after_change(cells)
+	_show_message()
+
+
+func _refuse(b: HueRollerButton, block: HueCoach.Block) -> void:
+	if block == HueCoach.Block.ENDED:
+		return
+	Sfx.play("bad")
+	Sfx.buzz(40)
+	b.shake()
+	toast(HueCoach.block_text(block))
+
+
+func toast(text: String) -> void:
+	_toast = TOAST_TIME
+	message.set_meta("toast", true)
+	message.text = text
+	message.add_theme_color_override("font_color", Ui.WARN)
+	_say(text)
+
+
+func _tip_once(id: String, text: String) -> void:
+	if Save.tip_seen(id):
+		return
+	Save.mark_tip(id)
+	_show_tip(text)
+
+
+func _show_tip(text: String) -> void:
+	_tip_text = text
+	_tip = TIP_TIME
+	_show_message()
+	_say(text)
+
+
+func _show_message() -> void:
+	if message.has_meta("toast"):
+		return
+	if _tip > 0.0:
+		message.text = _tip_text
+		message.add_theme_color_override("font_color", Ui.GOLD)
+	elif not _launched_once:
+		message.text = "Tap a roller to send it round the canvas"
+		message.add_theme_color_override("font_color", Ui.MUTED)
+	else:
+		message.text = ""
+
+
+func _intro_tips() -> void:
+	if level_index == 0 and not Save.tip_seen("launch"):
+		Save.mark_tip("launch")
+		for lb: HueRollerButton in lane_buttons:
+			lb.highlighted = true
+	for row: String in level.rows:
+		if row.contains("#"):
+			_tip_once("pins", "Grey pins block the view. They melt when the tiles round them are gone.")
+			break
+	_show_message()
+
+
+func _refresh() -> void:
+	var left: int = game.board.tiles_left()
+	progress.value = progress.max_value - left
+	progress_label.text = "%d tiles left" % left if left != 1 else "1 tile left"
+	belt_label.text = "Belt %d/%d" % [game.belt.size(), game.belt_size]
+	var pressure: int = HueCoach.tray_pressure(game)
+	tray_label.text = HueCoach.tray_text(game)
+	var tray_colors: Array[Color] = [Ui.MUTED, Ui.WARN, Ui.BAD]
+	tray_label.add_theme_color_override("font_color", tray_colors[pressure])
+	for i: int in tray_buttons.size():
+		var b: HueRollerButton = tray_buttons[i]
+		b.roller = game.tray[i] if i < game.tray.size() else null
+		b.pressure = pressure
+		b.accessibility_name = "Tray slot %d: %s" % [i + 1, HueCoach.roller_text(b.roller, HueArt.NAMES) if b.roller != null else "empty"]
+	for i: int in lane_buttons.size():
+		var lane: Array = game.lanes[i]
+		var b: HueRollerButton = lane_buttons[i]
+		b.roller = lane.front() if not lane.is_empty() else null
+		b.disabled = lane.is_empty()
+		b.accessibility_name = "Lane %d: %s" % [i + 1, HueCoach.roller_text(b.roller, HueArt.NAMES) if b.roller != null else "empty"]
+		b.accessibility_description = "%d more waiting" % maxi(lane.size() - 1, 0)
+		lane_queues[i].rollers = lane
+	hint_button.badge = str(hints_left)
+	hint_button.disabled = hints_left <= 0
+	var fast: bool = Save.flag("fast", false)
+	speed_button.icon_name = "speed" if fast else "slow"
+	speed_button.accessibility_name = "Belt speed: %s" % ("fast" if fast else "normal")
+	speed_button.tooltip_text = speed_button.accessibility_name
+	board.accessibility_name = board_summary()
+
+
+func board_summary() -> String:
+	var parts: PackedStringArray = []
+	var left: Dictionary = HueCoach.colour_left(game)
+	for k: int in left:
+		parts.append("%d %s" % [int(left[k]), HueArt.colour_name(k)])
+	return "%s picture, %d tiles left: %s" % [level.title, game.board.tiles_left(), ", ".join(parts)]
+
+
+func _say(text: String) -> void:
+	live.text = text
+
+
+func _flush_said() -> void:
+	var parts: PackedStringArray = []
+	for k: int in _said:
+		parts.append("%d %s" % [int(_said[k]), HueArt.colour_name(k)])
+	_said.clear()
+	_say_gap = SAY_GAP
+	_say("Wiped %s. %d left." % [", ".join(parts), game.board.tiles_left()])
+
+
+func show_hint() -> void:
+	if hints_left <= 0 or game.state != HueGame.State.PLAYING:
+		return
+	var best: Dictionary = HueHint.best(game)
+	if best.is_empty():
+		toast("Wait for the belt: nothing can go out yet")
+		return
+	hints_left -= 1
+	_clear_hint()
+	var idx: int = int(best["index"])
+	var b: HueRollerButton = lane_buttons[idx] if best["from"] == "lane" else tray_buttons[idx]
+	b.highlighted = true
+	b.grab_focus()
+	var where: String = "lane %d" % (idx + 1) if best["from"] == "lane" else "tray slot %d" % (idx + 1)
+	var text: String = "Try the %s roller in %s" % [HueArt.colour_name(b.roller.colour), where]
+	var wiped: int = int(best["wiped"])
+	if wiped > 0:
+		text += ": it wipes %d this lap" % wiped
+	_show_tip(text)
+	_refresh()
+
+
+func _clear_hint() -> void:
+	for b: HueRollerButton in tray_buttons + lane_buttons:
+		b.highlighted = false
+	if _tip > 0.0 and _tip_text.begins_with("Try the"):
+		_tip = 0.0
+		_show_message()
+
+
+func toggle_speed() -> void:
+	Save.set_value("fast", not Save.flag("fast", false))
+	_refresh()
+
+
+func restart() -> void:
+	game = HueGame.new(level, level_set.letters)
+	board.game = game
+	board.queue_redraw()
+	hints_left = HINTS_PER_TRY
+	_acc = 0.0
+	_ended = false
+	_launched_once = false
+	_overflow = null
+	_clear_hint()
+	Save.bump("plays", level_index)
+	_refresh()
+	_show_message()
+	_say("Restarted. %s" % board_summary())
+
+
+func _finish() -> void:
+	if _ended:
+		return
+	_ended = true
+	_end_timer = END_DELAY
+	_refresh()
+	if game.state == HueGame.State.WON:
+		board.win_burst("Clean canvas!")
+		_say("Clean canvas!")
 	else:
 		Sfx.play("bad")
-	queue_redraw()
+		Sfx.buzz(80)
+		for b: HueRollerButton in tray_buttons:
+			b.shake()
+		_end_timer = END_DELAY * 0.8
+		_say("Tray overflowed")
 
 
-func stop_point(stop: int) -> Vector2:
-	var b: HueBoard = game.board
-	var s: int = posmod(stop, b.stop_count())
-	if s < b.w:
-		return _origin + Vector2((s + 0.5) * _cell, b.h * _cell + _belt_off)
-	if s < b.w + b.h:
-		return _origin + Vector2(b.w * _cell + _belt_off, (b.h - 1 - (s - b.w) + 0.5) * _cell)
-	if s < 2 * b.w + b.h:
-		return _origin + Vector2((b.w - 1 - (s - b.w - b.h) + 0.5) * _cell, -_belt_off)
-	return _origin + Vector2(-_belt_off, (s - 2 * b.w - b.h + 0.5) * _cell)
+func _emit_end() -> void:
+	var won: bool = game.state == HueGame.State.WON
+	var text: String = "Tray peaked at %d of %d." % [game.most_in_tray, game.tray_size]
+	if not won:
+		text = HueCoach.loss_text(_overflow, HueArt.NAMES)
+	finished.emit(won, game.stars(), text)
 
 
-func _draw() -> void:
-	var b: HueBoard = game.board
-	var font: Font = get_theme_default_font()
-	var board_rect: Rect2 = Rect2(_origin, Vector2(b.w, b.h) * _cell)
-	var ring: Rect2 = board_rect.grow(_belt_off)
-	draw_style_box(Ui.box(Ui.PANEL, int(_belt_off)), ring.grow(_cell * 0.55))
-	draw_rect(ring, Ui.PANEL_HI, false, _cell * 0.18)
-	draw_rect(board_rect.grow(_cell * 0.1), Ui.BG)
-	for y: int in b.h:
-		for x: int in b.w:
-			var v: int = b.at(Vector2i(x, y))
-			var r: Rect2 = Rect2(_origin + Vector2(x, y) * _cell, Vector2(_cell, _cell)).grow(-_cell * 0.06)
-			if v >= 0:
-				draw_rect(r, colors[v])
-			elif v == HueBoard.PIN:
-				draw_rect(r, pin_color)
-				draw_circle(r.get_center(), _cell * 0.16, Ui.BG)
-	for p: Dictionary in _pops:
-		var k: float = float(p["t"]) / POP_TIME
-		var c: Vector2i = p["cell"]
-		var center: Vector2 = _origin + (Vector2(c) + Vector2(0.5, 0.5)) * _cell
-		draw_circle(center, _cell * (0.9 - 0.5 * k), Color(1, 1, 1, 0.5 * k))
-	var frac: float = clampf(_acc / step_seconds, 0.0, 1.0)
-	for r: HueGame.Roller in game.belt:
-		var at: Vector2 = stop_point(r.stop).lerp(stop_point(r.stop + 1), frac)
-		var c: Vector2i = b.first_visible(r.stop)
-		if c.x >= 0 and r.charge > 0:
-			var target: Vector2 = _origin + (Vector2(c) + Vector2(0.5, 0.5)) * _cell
-			draw_line(stop_point(r.stop), target, Color(colors[r.colour], 0.25), _cell * 0.2)
-		_draw_roller(font, at, _cell * 0.62, r)
-	if not _tray_rects.is_empty():
-		draw_string(font, Vector2(0, _tray_rects[0].position.y - 22.0), "%d tiles left   Belt %d/%d   Tray" % [b.tiles_left(), game.belt.size(), game.belt_size], HORIZONTAL_ALIGNMENT_CENTER, size.x, Ui.FONT_SMALL, Ui.MUTED)
-	for i: int in _tray_rects.size():
-		var tr: Rect2 = _tray_rects[i]
-		draw_style_box(Ui.box(Ui.PANEL, 24), tr)
-		if i < game.tray.size():
-			_draw_roller(font, tr.get_center(), tr.size.x * 0.42, game.tray[i])
-	if not _lane_rects.is_empty():
-		draw_string(font, Vector2(0, _lane_rects[0].position.y - 30.0), "Tap a roller to send it round", HORIZONTAL_ALIGNMENT_CENTER, size.x, Ui.FONT_SMALL, Ui.MUTED)
-	for i: int in _lane_rects.size():
-		var lane: Array = game.lanes[i]
-		var base: Rect2 = _lane_rects[i]
-		for k: int in range(mini(LANE_SHOW, lane.size()) - 1, -1, -1):
-			var rad: float = (ROLLER_FRONT if k == 0 else ROLLER_BACK) * 0.5
-			var center: Vector2 = base.get_center() + Vector2(0, k * ROLLER_BACK * 0.95 + (0.0 if k == 0 else ROLLER_FRONT * 0.1))
-			_draw_roller(font, center, rad, lane[k], 1.0 if k == 0 else 0.55)
-		if lane.size() > LANE_SHOW:
-			draw_string(font, base.position + Vector2(-20, base.size.y + ROLLER_BACK * LANE_SHOW), "+%d" % (lane.size() - LANE_SHOW), HORIZONTAL_ALIGNMENT_CENTER, base.size.x + 40, Ui.FONT_SMALL, Ui.MUTED)
-
-
-func _draw_roller(font: Font, center: Vector2, radius: float, r: HueGame.Roller, alpha: float = 1.0) -> void:
-	var col: Color = colors[r.colour]
-	draw_circle(center, radius, Color(Ui.BG, alpha))
-	draw_circle(center, radius * 0.88, Color(col, alpha))
-	var fs: int = int(radius * 0.9)
-	draw_string(font, center + Vector2(-radius, fs * 0.35), str(r.charge), HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, fs, Color(Ui.BG, alpha))
+func _unhandled_key_input(event: InputEvent) -> void:
+	var k: InputEventKey = event as InputEventKey
+	if k == null or not k.pressed or k.echo:
+		return
+	if k.keycode == KEY_R and k.shift_pressed:
+		restart()
+	elif k.keycode == KEY_H:
+		show_hint()
+	elif LANE_KEYS.has(k.keycode):
+		var i: int = LANE_KEYS.find(k.keycode)
+		if i < lane_buttons.size():
+			_try_lane(i)
+	elif TRAY_KEYS.has(k.keycode):
+		var i: int = TRAY_KEYS.find(k.keycode)
+		if i < tray_buttons.size():
+			_try_tray(i)
+	else:
+		return
+	get_viewport().set_input_as_handled()
