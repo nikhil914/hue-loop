@@ -12,6 +12,9 @@ const TONES: Dictionary = {
 	"win": [440.0, 1320.0, 0.45],
 	"lose": [330.0, 110.0, 0.5],
 	"coin": [990.0, 1480.0, 0.08],
+	"warn": [660.0, 620.0, 0.14],
+	"star": [880.0, 1175.0, 0.12],
+	"pop": [600.0, 300.0, 0.08],
 }
 const HAPTIC_MS: int = 25
 
@@ -31,13 +34,22 @@ func _ready() -> void:
 		_players.append(p)
 
 
-func play(name: String) -> void:
+func play(name: String, pitch: float = 1.0) -> void:
 	if not Save.sound_on() or not _streams.has(name):
 		return
 	var p: AudioStreamPlayer = _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = _streams[name]
+	p.pitch_scale = clampf(pitch, 0.25, 4.0)
 	p.play()
+
+
+## Pitch for the n-th note of a major pentatonic run, wrapping after two octaves.
+static func pentatonic(n: int) -> float:
+	var steps: Array[int] = [0, 2, 4, 7, 9]
+	var k: int = posmod(n, 10)
+	var semis: int = steps[k % 5] + 12 * floori(k / 5.0)
+	return pow(2.0, semis / 12.0)
 
 
 func buzz(ms: int = HAPTIC_MS) -> void:

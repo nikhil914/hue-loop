@@ -1,23 +1,38 @@
 class_name Ui
 extends RefCounted
-## Theme and widget helpers shared by every screen.
+## Design tokens, theme and widget helpers shared by every screen.
 
-const BG: Color = Color(0.09, 0.1, 0.14)
-const PANEL: Color = Color(0.15, 0.17, 0.23)
-const PANEL_HI: Color = Color(0.21, 0.24, 0.32)
-const TEXT: Color = Color(0.95, 0.95, 0.97)
-const MUTED: Color = Color(0.65, 0.68, 0.76)
-const GOOD: Color = Color(0.4, 0.85, 0.5)
-const BAD: Color = Color(0.95, 0.4, 0.4)
-const GOLD: Color = Color(1.0, 0.8, 0.3)
-const FONT: int = 44
-const FONT_BIG: int = 72
+const BG: Color = Color("#171a24")
+const PANEL: Color = Color("#262b3a")
+const PANEL_HI: Color = Color("#343b50")
+const LINE: Color = Color("#454d66")
+const TEXT: Color = Color("#f2f2f7")
+const MUTED: Color = Color("#a6adc2")
+const GOOD: Color = Color("#66d982")
+const WARN: Color = Color("#ffb020")
+const BAD: Color = Color("#f26666")
+const GOLD: Color = Color("#ffcc4d")
+
 const FONT_HUGE: int = 110
-const FONT_SMALL: int = 34
+const FONT_BIG: int = 72
+const FONT_TITLE: int = 56
+const FONT: int = 44
+const FONT_SMALL: int = 36
+const FONT_TINY: int = 30
+
 const BUTTON_H: int = 132
+const ICON: int = 132
 const RADIUS: int = 28
+const RADIUS_CHIP: int = 16
+const RADIUS_SHEET: int = 40
+const GAP_S: int = 8
+const GAP_M: int = 16
 const GAP: int = 24
 const PAD: int = 40
+
+const FAST: float = 0.12
+const BASE: float = 0.22
+const SLOW: float = 0.4
 
 
 static func theme(accent: Color) -> Theme:
@@ -34,14 +49,21 @@ static func theme(accent: Color) -> Theme:
 		elif state == "focus":
 			sb.bg_color = Color(0, 0, 0, 0)
 			sb.border_color = TEXT
-			sb.set_border_width_all(4)
+			sb.set_border_width_all(5)
 		t.set_stylebox(state, "Button", sb)
 	t.set_color("font_color", "Button", BG)
 	t.set_color("font_pressed_color", "Button", BG)
 	t.set_color("font_hover_color", "Button", BG)
 	t.set_color("font_focus_color", "Button", BG)
+	t.set_color("font_hover_pressed_color", "Button", BG)
 	t.set_color("font_disabled_color", "Button", MUTED)
 	t.set_stylebox("panel", "PanelContainer", box(PANEL))
+	t.set_stylebox("background", "ProgressBar", box(PANEL_HI, RADIUS_CHIP))
+	var fill: StyleBoxFlat = box(accent, RADIUS_CHIP)
+	t.set_stylebox("fill", "ProgressBar", fill)
+	t.set_stylebox("panel", "TooltipPanel", box(PANEL_HI, RADIUS_CHIP))
+	t.set_constant("separation", "VBoxContainer", GAP)
+	t.set_constant("separation", "HBoxContainer", GAP)
 	return t
 
 
@@ -53,7 +75,26 @@ static func box(color: Color, radius: int = RADIUS) -> StyleBoxFlat:
 	sb.content_margin_right = PAD * 0.75
 	sb.content_margin_top = PAD * 0.4
 	sb.content_margin_bottom = PAD * 0.4
+	sb.anti_aliasing = true
 	return sb
+
+
+## Quiet button: panel colour with light text, for secondary actions.
+static func quiet(b: Button) -> Button:
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		var sb: StyleBoxFlat = box(PANEL_HI)
+		if state == "pressed":
+			sb.bg_color = PANEL
+		elif state == "hover":
+			sb.bg_color = PANEL_HI.lightened(0.08)
+		elif state == "focus":
+			sb.bg_color = Color(0, 0, 0, 0)
+			sb.border_color = TEXT
+			sb.set_border_width_all(5)
+		b.add_theme_stylebox_override(state, sb)
+	for key: String in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(key, TEXT)
+	return b
 
 
 static func button(text: String, on_press: Callable, min_w: float = 0.0) -> Button:
@@ -77,9 +118,9 @@ static func label(text: String, size: int = FONT, color: Color = TEXT, align: Ho
 	return l
 
 
-static func panel(color: Color = PANEL) -> PanelContainer:
+static func panel(color: Color = PANEL, radius: int = RADIUS) -> PanelContainer:
 	var p: PanelContainer = PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(color))
+	p.add_theme_stylebox_override("panel", box(color, radius))
 	return p
 
 
@@ -107,6 +148,7 @@ static func spacer() -> Control:
 	var c: Control = Control.new()
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return c
 
 
@@ -116,7 +158,22 @@ static func stars(n: int, size: float = 56.0, of: int = 3) -> StarRow:
 	row.total = of
 	row.star_size = size
 	row.custom_minimum_size = Vector2(size * of * 1.15, size)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return row
+
+
+static func icon_button(icon: String, tip: String, on_press: Callable, quiet_style: bool = true) -> IconButton:
+	var b: IconButton = IconButton.new()
+	b.icon_name = icon
+	b.tooltip_text = tip
+	b.accessibility_name = tip
+	b.custom_minimum_size = Vector2(ICON, ICON)
+	if quiet_style:
+		quiet(b)
+	b.pressed.connect(func() -> void:
+		Sfx.play("tap")
+		on_press.call())
+	return b
 
 
 static func clear(node: Node) -> void:

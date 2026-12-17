@@ -86,6 +86,55 @@ func is_unlocked(level: int) -> bool:
 	return level == 0 or stars(level - 1) > 0
 
 
+func cleared_list(count: int) -> Array[bool]:
+	var out: Array[bool] = []
+	for i: int in count:
+		out.append(stars(i) > 0)
+	return out
+
+
+func flag(key: String, fallback: bool) -> bool:
+	return bool(data.get(key, fallback))
+
+
+func tip_seen(id: String) -> bool:
+	var seen: Array = data.get("tips", [])
+	return seen.has(id)
+
+
+func mark_tip(id: String) -> void:
+	var seen: Array = data.get("tips", [])
+	if not seen.has(id):
+		seen.append(id)
+		data["tips"] = seen
+		flush()
+
+
+func reset_tips() -> void:
+	data["tips"] = []
+	flush()
+
+
+func count(key: String, level: int) -> int:
+	var all: Dictionary = data.get(key, {})
+	return int(all.get(str(level), 0))
+
+
+func bump(key: String, level: int) -> void:
+	var all: Dictionary = data.get(key, {})
+	all[str(level)] = int(all.get(str(level), 0)) + 1
+	data[key] = all
+	flush()
+
+
+## Clears stars, play counts and tips. Settings stay.
+func reset_progress() -> void:
+	for key: String in ["stars", "plays", "clears"]:
+		data[key] = {}
+	data["tips"] = []
+	flush()
+
+
 func sound_on() -> bool:
 	return bool(data.get("sound", true))
 
