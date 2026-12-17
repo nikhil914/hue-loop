@@ -9,7 +9,7 @@ Everything needed to pick up Hue Loop as its own project, without reading the re
 | Game | Hue Loop |
 | Type | Standalone Android app, portrait |
 | Package | `com.redbrickdev.hueloop` |
-| Version | 1.0.0 (version code 1) |
+| Version | 1.1.0 (version code 2) in code, not released yet. Latest release is 1.0.0 |
 | Engine | Godot 4.6.3 stable, GDScript, Compatibility renderer |
 | Tests | GUT 9.6.1, kept in `addons/gut` |
 | Code | [nikhil914/hue-loop](https://github.com/nikhil914/hue-loop), split out of [`apps/hue_loop/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/hue_loop) in [nikhil914/rolling-towers](https://github.com/nikhil914/rolling-towers) with its history |
@@ -48,12 +48,12 @@ All paths are relative to the repository root.
 | `project.godot` | Project settings: 1080x1920 portrait, `canvas_items` stretch, `expand` aspect, autoloads `Save` and `Sfx` |
 | `export_presets.cfg` | One Android preset. Package `com.redbrickdev.hueloop`, arm64-v8a and armeabi-v7a, no Gradle build, app data backup off. Exports exclude `tests/*`, `tools/*`, `addons/*` |
 | `main.tscn`, `main.gd` | Entry scene. `main.gd` extends `Shell` (`kit/shell.gd`) and plugs in the title, levels and game view |
-| `rules/` | Game rules, no Node dependencies: `hue_board.gd` (HueBoard), `hue_game.gd` (HueGame), `hue_level.gd` (HueLevel), `hue_level_set.gd` (HueLevelSet) |
-| `view/` | Thin views that draw rules state and forward input: `hue_view.gd` |
+| `rules/` | Game rules, no Node dependencies: `hue_board.gd` (HueBoard), `hue_game.gd` (HueGame), `hue_level.gd` (HueLevel), `hue_level_set.gd` (HueLevelSet), `hue_coach.gd` (plain-language status for the HUD, toasts and screen readers), `hue_hint.gd` (hint picker) |
+| `view/` | Thin views that draw rules state and forward input: `hue_view.gd`, `hue_board_view.gd`, `hue_queue.gd`, `hue_roller_button.gd`, `hue_picture.gd`, `hue_art.gd`, `hue_help.gd`, `hue_help_diagram.gd` |
 | `data/` | Balance: `levels.tres` (HueLevelSet, written by `tools/make_levels.gd`) |
 | `tools/` | `make_levels.gd` regenerates the balance data. Run with `godot --headless --path . -s res://tools/make_levels.gd`. The tuning tables live at the top of that script. `test.sh`, `build_apk.sh` and `shot.sh` (+ `shot.gd`) run the tests, export the APK and take screenshots |
-| `tests/unit/` | GUT tests: `test_hue_board.gd` (9 tests), `test_hue_game.gd` (11 tests) |
-| `kit/` | Shell shared with the other small games, first copied from [`apps/_kit/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/_kit) in rolling-towers and now kept here: `save.gd` (JSON save in `user://save.json`), `sfx.gd` (synthesised tones and haptics), `shell.gd` (title, level grid, settings, results, Android back), `ui.gd`, `star_row.gd`, Fredoka font and its OFL licence |
+| `tests/unit/` | GUT tests: `test_hue_board.gd` (9), `test_hue_game.gd` (11), `test_hue_coach.gd` (7), `test_hue_hint.gd` (5), `test_hue_view.gd` (5), `test_progress.gd` (6) |
+| `kit/` | Shell shared with the other small games, first copied from [`apps/_kit/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/_kit) in rolling-towers and now kept here: `save.gd` (JSON save in `user://save.json`), `sfx.gd` (synthesised tones and haptics), `shell.gd` (title, level grid, settings, results, Android back), `ui.gd`, `star_row.gd`, `icon_button.gd`, `loop_logo.gd`, `progress.gd`, Fredoka font and its OFL licence |
 | `icon/` | `icon_192.png`, adaptive `foreground.png` and `background.png` (432x432) |
 
 Also in this repository:
@@ -63,6 +63,7 @@ Also in this repository:
 | `addons/gut/` | GUT 9.6.1 test framework (MIT, see `addons/gut/LICENSE.md`). Exports skip it |
 | `.github/workflows/release.yml` | Builds, signs and publishes the APK for a `v*` release tag |
 | `docs/release-notes/` | Notes for each release tag, used as the release body |
+| `docs/ui-redesign-prompt.md`, `docs/screenshots/` | The 1.1.0 UI redesign brief and before and after screenshots |
 
 ## Build, test, release
 
@@ -109,4 +110,4 @@ Keep the package name and the signing key. Android only installs an update over 
 
 Paste this as the first message or the project instructions of a new project for this game:
 
-> You are working on **Hue Loop**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.hueloop`, current version 1.0.0. The code is at https://github.com/nikhil914/hue-loop. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.
+> You are working on **Hue Loop**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.hueloop`, current version 1.1.0 (not released yet). The code is at https://github.com/nikhil914/hue-loop. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.
