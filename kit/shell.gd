@@ -6,6 +6,7 @@ extends Control
 const TOP_SAFE: int = 90
 const LEVEL_COLUMNS: int = 3
 const CARD_PICTURE: int = 190
+const SHAKE: Array = [["full", "Full"], ["low", "Low"], ["off", "Off"]]
 const GRAPHICS: Array = [["auto", "Auto"], ["high", "High"], ["balanced", "Balanced"], ["saver", "Saver"], ["simple", "Simple board"]]
 
 var _root: MarginContainer
@@ -303,6 +304,7 @@ func show_settings() -> void:
 	list.add_child(_toggle("Aim lines", "aim", true))
 	list.add_child(_toggle("Fast belt", "fast", false))
 	list.add_child(_cycle("Graphics", "graphics", GRAPHICS, "auto"))
+	list.add_child(_cycle("Shake", "shake", SHAKE, "full"))
 	var tips: Button = Ui.quiet(Ui.button("Replay tips", func() -> void: pass))
 	tips.pressed.connect(func() -> void:
 		Save.reset_tips()
@@ -377,7 +379,7 @@ func _on_finished(won: bool, stars: int, text: String) -> void:
 		Save.set_stars(_level, stars)
 		Save.bump("clears", _level)
 	Sfx.play("win" if won else "lose")
-	Sfx.buzz(60 if won else 80)
+	Sfx.haptic("success" if won else "thud")
 	var box: VBoxContainer = Ui.vbox(Ui.GAP)
 	box.add_child(Ui.label(win_title() if won else lose_title(), Ui.FONT_BIG, Ui.GOOD if won else Ui.BAD))
 	if won and stars > 0:
@@ -427,8 +429,8 @@ func _fill_stars(row: StarRow, stars: int) -> void:
 		var n: int = k + 1
 		tw.tween_callback(func() -> void:
 			row.filled = n
-			Sfx.play("star", 1.0 + 0.2 * k)
-			Sfx.buzz(20))
+			Sfx.play("star", Sfx.semitone(k * 2))
+			Sfx.haptic("tick"))
 		if not reduce_motion():
 			tw.tween_property(row, "scale", Vector2(1.12, 1.12), 0.08)
 			tw.tween_property(row, "scale", Vector2.ONE, 0.12)

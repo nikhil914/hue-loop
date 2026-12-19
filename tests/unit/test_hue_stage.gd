@@ -64,3 +64,51 @@ func test_busiest_board_stays_in_budget() -> void:
 	await get_tree().process_frame
 	assert_lte(s.mesh_node_count(), 60)
 	assert_lte(s.material_count(), 8)
+
+
+func test_reduce_motion_turns_off_feel_effects() -> void:
+	var s: HueStage3D = HueStage3D.new()
+	s.game = HueGame.new(levels.levels[0], levels.letters)
+	s.colors = levels.colors
+	s.pin_color = levels.pin_color
+	s.reduce_motion = true
+	s.size = Vector2(800, 900)
+	add_child_autofree(s)
+	await get_tree().process_frame
+	assert_true(s.clock.reduce_motion)
+	s.win_burst("Clean canvas!")
+	assert_false(s.clock.stopped(), "no hit stop")
+	assert_eq(s.clock.shake(), Vector3.ZERO, "no shake")
+	assert_false(s.is_busy(), "reveal shown at once")
+
+
+func test_haptic_pulses_stay_short() -> void:
+	for name: String in Sfx.HAPTICS:
+		var h: Array = Sfx.HAPTICS[name]
+		assert_lte(int(h[0]), Sfx.MAX_PULSE_MS, name)
+		assert_between(float(h[1]), 0.0, 1.0, name)
+	assert_almost_eq(Sfx.semitone(12), 2.0, 0.0001)
+	assert_almost_eq(Sfx.semitone(40), 2.0, 0.0001, "capped at an octave")
+
+
+func test_graphics_switch_keeps_the_game() -> void:
+	var v: HueView = HueView.new()
+	v.setup(levels.levels[4], levels, 4)
+	v.size = Vector2(1000, 1700)
+	add_child_autofree(v)
+	v._try_lane(0)
+	for i: int in 5:
+		v.game.step()
+	var cells: PackedInt32Array = v.game.board.cells.duplicate()
+	var on_belt: int = v.game.belt.size()
+	var before: String = HueView.graphics_mode()
+	Save.data["graphics"] = "simple"
+	v.rebuild_stage()
+	assert_true(v.board is HueStage2D)
+	Save.data["graphics"] = "high"
+	v.rebuild_stage()
+	assert_true(v.board is HueStage3D)
+	assert_eq(v.game.board.cells, cells)
+	assert_eq(v.game.belt.size(), on_belt)
+	assert_eq(v.board.game, v.game)
+	Save.data["graphics"] = before if before != "high" else "auto"

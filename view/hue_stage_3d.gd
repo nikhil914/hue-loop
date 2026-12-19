@@ -78,6 +78,10 @@ void fragment() {
 var quality: String = "high"
 var looks: Dictionary = HueLooks.defaults()
 var stamp_text: String = ""
+var clock: EffectsClock = EffectsClock.new()
+## Camera shake reach in board units, and the roll in degrees, at full trauma.
+var shake_offset: float = 0.06
+var shake_roll: float = 1.5
 
 var _view: SubViewport
 var _tex: TextureRect
@@ -153,6 +157,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
 	_style = HueLooks.style(looks)
+	clock.reduce_motion = reduce_motion
 	var q: Array = QUALITY.get(quality, QUALITY["high"])
 	_particle_share = float(q[3])
 	_idle = bool(q[4]) and not reduce_motion
@@ -233,7 +238,7 @@ func _build_world(shadows: bool) -> void:
 	_env.background_color = _style["back_bottom"]
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = (_style["back_top"] as Color).lerp(Color("#f4f1ee"), 0.8)
-	_env.ambient_light_energy = 0.34
+	_env.ambient_light_energy = 0.2
 	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	_env.glow_enabled = false
 	var we: WorldEnvironment = WorldEnvironment.new()
@@ -242,7 +247,7 @@ func _build_world(shadows: bool) -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-52.0, -145.0, 0.0)
 	_sun.light_color = Color("#fff8f0")
-	_sun.light_energy = 0.85
+	_sun.light_energy = 0.52
 	_sun.shadow_enabled = shadows
 	_sun.shadow_opacity = 0.68
 	_sun.shadow_blur = 1.5
@@ -664,6 +669,8 @@ func _spawn_part(p: Vector3, v: Vector3, col: Color, sz: float, life: float) -> 
 
 
 func win_burst(text: String) -> void:
+	clock.hit_stop(0.08)
+	clock.add_trauma(0.45)
 	stamp_text = text
 	_stamp = STAMP_TIME
 	_confetti_done = false
@@ -673,15 +680,22 @@ func win_burst(text: String) -> void:
 	_sync_tiles(true)
 
 
-func on_roller_wipe(r: HueGame.Roller, _n: int) -> void:
+func on_roller_wipe(r: HueGame.Roller, n: int) -> void:
 	if not reduce_motion:
 		_squash[r] = 0.16
+	if n > 0 and n % 4 == 0:
+		clock.add_trauma(0.22)
 
 
 func _process(delta: float) -> void:
 	if game == null or _view == null:
 		return
-	_t += delta
+	var fx: float = clock.advance(delta)
+	_t += fx
+	var sh: Vector3 = clock.shake()
+	_cam.h_offset = sh.x * shake_offset
+	_cam.v_offset = sh.y * shake_offset
+	_cam.rotation.z = deg_to_rad(sh.z * shake_roll)
 	if not game.belt.is_empty() and game.state == HueGame.State.PLAYING and not reduce_motion:
 		if frac < _last_frac:
 			_belt_offset += 1.0
@@ -690,10 +704,10 @@ func _process(delta: float) -> void:
 		_belt_offset += delta * IDLE_BELT
 	_last_frac = frac
 	_m_belt.set_shader_parameter("offset", _belt_offset)
-	_update_rollers(delta)
-	_update_effects(delta)
+	_update_rollers(fx)
+	_update_effects(fx)
 	if _win_t >= 0.0 and _win_t < WIN_TIME:
-		_win_t += delta
+		_win_t += fx
 		_update_win()
 	if _stamp > 0.0:
 		_stamp = maxf(0.0, _stamp - delta)

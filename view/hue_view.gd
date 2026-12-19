@@ -52,6 +52,15 @@ var _say_gap: float = 0.0
 var _launched_once: bool = false
 var _overflow: HueGame.Roller
 var _reduce: bool = false
+var _charges: Dictionary = {}
+var _lap: Dictionary = {}
+
+## Play record for the results sheet, goals and stats.
+var launches: int = 0
+var pins_freed: int = 0
+var best_lap: int = 0
+var hints_used: int = 0
+var wiped_by_colour: Dictionary = {}
 
 
 func setup(lvl: HueLevel, set_: HueLevelSet, index: int = 0) -> void:
@@ -174,6 +183,7 @@ func _make_stage() -> HueStage:
 	else:
 		var s3: HueStage3D = HueStage3D.new()
 		s3.quality = mode
+		s3.clock.shake_scale = EffectsClock.shake_scale_for(str(Save.get_value("shake", "full")))
 		s3.looks = HueLooks.equipped(Save.get_value("looks", {}), {})
 		s = s3
 	s.game = game
@@ -244,6 +254,7 @@ func _do_step() -> void:
 	var cells: PackedInt32Array = game.board.cells.duplicate()
 	var belt_before: Array = game.belt.duplicate()
 	var tray_before: int = game.tray.size()
+	_note_charges()
 	game.step()
 	_after_change(cells)
 	if game.state == HueGame.State.LOST:
@@ -253,7 +264,7 @@ func _do_step() -> void:
 		var pressure: int = HueCoach.tray_pressure(game)
 		Sfx.play("warn" if pressure > 0 else "pop")
 		if pressure > 0:
-			Sfx.buzz(30)
+			Sfx.haptic("tick")
 			_say(HueCoach.tray_text(game))
 		_tip_once("tray", "Leftover paint waits in the tray. Fill it and the picture is lost.")
 
@@ -262,6 +273,7 @@ func _do_step() -> void:
 func _after_change(before: PackedInt32Array) -> void:
 	var b: HueBoard = game.board
 	var wiped: Dictionary = {}
+	var chain: int = _count_lap_wipes()
 	for i: int in before.size():
 		var was: int = before[i]
 		if b.cells[i] != HueBoard.EMPTY or was == HueBoard.EMPTY:
@@ -269,17 +281,43 @@ func _after_change(before: PackedInt32Array) -> void:
 		var c: Vector2i = Vector2i(i % b.w, floori(float(i) / b.w))
 		if was == HueBoard.PIN:
 			board.add_pin_pop(c)
+			pins_freed += 1
 		else:
 			board.add_wipe(c, was)
 			wiped[was] = int(wiped.get(was, 0)) + 1
 	if not wiped.is_empty():
-		Sfx.play("good", Sfx.pentatonic(_run))
+		Sfx.play("good", Sfx.semitone(maxi(chain, 1) - 1))
+		Sfx.haptic("tick")
 		_run += 1
 		_run_gap = RUN_GAP
 		for k: int in wiped:
 			_said[k] = int(_said.get(k, 0)) + int(wiped[k])
+			wiped_by_colour[k] = int(wiped_by_colour.get(k, 0)) + int(wiped[k])
 		_tip_once("wipe", "A roller wipes the first tile it sees, when the colours match.")
 	_refresh()
+
+
+## Remembers the charge of every riding roller, to spot which ones wiped.
+func _note_charges() -> void:
+	_charges.clear()
+	for r: HueGame.Roller in game.belt:
+		_charges[r] = r.charge
+
+
+## Counts this lap's wipes per roller, squashes the rollers that wiped and returns the longest chain.
+func _count_lap_wipes() -> int:
+	var chain: int = 0
+	for r: HueGame.Roller in _charges:
+		var used: int = int(_charges[r]) - r.charge
+		if used <= 0:
+			continue
+		var n: int = int(_lap.get(r, 0)) + used
+		_lap[r] = n
+		chain = maxi(chain, n)
+		best_lap = maxi(best_lap, n)
+		board.on_roller_wipe(r, n)
+	_charges.clear()
+	return chain
 
 
 func _try_lane(i: int) -> void:
@@ -288,6 +326,10 @@ func _try_lane(i: int) -> void:
 		_refuse(lane_buttons[i], block)
 		return
 	var cells: PackedInt32Array = game.board.cells.duplicate()
+	var r: HueGame.Roller = game.lanes[i].front()
+	_lap[r] = 0
+	_charges.clear()
+	_charges[r] = r.charge
 	game.launch_lane(i)
 	_launched(lane_buttons[i], cells)
 
@@ -299,13 +341,19 @@ func _try_tray(i: int) -> void:
 			_refuse(tray_buttons[i], block)
 		return
 	var cells: PackedInt32Array = game.board.cells.duplicate()
+	var r: HueGame.Roller = game.tray[i]
+	_lap[r] = 0
+	_charges.clear()
+	_charges[r] = r.charge
 	game.launch_tray(i)
 	_launched(tray_buttons[i], cells)
 
 
 func _launched(b: HueRollerButton, cells: PackedInt32Array) -> void:
 	Sfx.play("tap")
-	Sfx.buzz(15)
+	Sfx.haptic("select")
+	launches += 1
+	board.on_launch()
 	b.squash()
 	_acc = 0.0
 	_clear_hint()
@@ -321,7 +369,7 @@ func _refuse(b: HueRollerButton, block: HueCoach.Block) -> void:
 	if block == HueCoach.Block.ENDED:
 		return
 	Sfx.play("bad")
-	Sfx.buzz(40)
+	Sfx.haptic("error")
 	b.shake()
 	toast(HueCoach.block_text(block))
 
@@ -380,12 +428,13 @@ func _refresh() -> void:
 	belt_label.text = "Belt %d/%d" % [game.belt.size(), game.belt_size]
 	var pressure: int = HueCoach.tray_pressure(game)
 	tray_label.text = HueCoach.tray_text(game)
-	var tray_colors: Array[Color] = [Ui.MUTED, Ui.WARN, Ui.BAD]
+	var tray_colors: Array[Color] = [Ui.MUTED, Ui.WARN, Ui.WARN]
 	tray_label.add_theme_color_override("font_color", tray_colors[pressure])
 	for i: int in tray_buttons.size():
 		var b: HueRollerButton = tray_buttons[i]
 		b.roller = game.tray[i] if i < game.tray.size() else null
 		b.pressure = pressure
+		b.last_free = pressure == 1 and i == game.tray.size()
 		b.accessibility_name = "Tray slot %d: %s" % [i + 1, HueCoach.roller_text(b.roller, HueArt.NAMES) if b.roller != null else "empty"]
 	for i: int in lane_buttons.size():
 		var lane: Array = game.lanes[i]
@@ -433,6 +482,7 @@ func show_hint() -> void:
 		toast("Wait for the belt: nothing can go out yet")
 		return
 	hints_left -= 1
+	hints_used += 1
 	_clear_hint()
 	var idx: int = int(best["index"])
 	var b: HueRollerButton = lane_buttons[idx] if best["from"] == "lane" else tray_buttons[idx]
@@ -464,6 +514,12 @@ func restart() -> void:
 	game = HueGame.new(level, level_set.letters)
 	board.reset_game(game)
 	hints_left = HINTS_PER_TRY
+	launches = 0
+	pins_freed = 0
+	best_lap = 0
+	hints_used = 0
+	wiped_by_colour = {}
+	_lap.clear()
 	_acc = 0.0
 	_ended = false
 	_launched_once = false
@@ -486,7 +542,7 @@ func _finish() -> void:
 		_say("Clean canvas!")
 	else:
 		Sfx.play("bad")
-		Sfx.buzz(80)
+		Sfx.haptic("thud")
 		for b: HueRollerButton in tray_buttons:
 			b.shake()
 		_end_timer = END_DELAY * 0.8

@@ -18,6 +18,15 @@ var highlighted: bool = false:
 		highlighted = v
 		queue_redraw()
 var still: bool = false
+## The tray's last empty slot glows amber while one slot is left.
+var last_free: bool = false:
+	set(v):
+		last_free = v
+		queue_redraw()
+
+const WOOD: Color = Color("#4a3324")
+const WOOD_DARK: Color = Color("#2c1f17")
+const WOOD_LIGHT: Color = Color("#6b4a33")
 
 var _t: float = 0.0
 var _shake: float = 0.0
@@ -46,7 +55,7 @@ func squash() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	var busy: bool = _shake > 0.0 or _squash > 0.0 or highlighted or (not still and roller != null and not slot_style)
+	var busy: bool = _shake > 0.0 or _squash > 0.0 or highlighted or last_free or (not still and roller != null and not slot_style)
 	_shake = maxf(0.0, _shake - delta)
 	_squash = maxf(0.0, _squash - delta)
 	if busy:
@@ -57,13 +66,23 @@ func _draw() -> void:
 	var c: Vector2 = size * 0.5
 	if _shake > 0.0:
 		c.x += sin(_shake * 90.0) * size.x * 0.05
-	var bg: StyleBoxFlat = Ui.box(Ui.PANEL, Ui.RADIUS)
-	if slot_style:
-		bg.bg_color = [Ui.PANEL, Color(Ui.WARN, 0.18), Color(Ui.BAD, 0.22)][pressure]
-		if pressure > 0:
-			bg.border_color = [Ui.PANEL, Ui.WARN, Ui.BAD][pressure]
-			bg.set_border_width_all(4)
-	draw_style_box(bg, Rect2(Vector2.ZERO, size))
+	var rect: Rect2 = Rect2(Vector2.ZERO, size)
+	var bg: StyleBoxFlat = Ui.box(WOOD, Ui.RADIUS)
+	bg.border_color = WOOD_LIGHT
+	bg.border_width_top = 3
+	draw_style_box(bg, rect)
+	# Slot or chute cut into the wood.
+	var inset: Rect2 = rect.grow(-size.y * 0.1) if slot_style else Rect2(rect.position + Vector2(size.x * 0.06, size.y * 0.22), Vector2(size.x * 0.88, size.y * 0.56))
+	var groove: StyleBoxFlat = Ui.box(WOOD_DARK, int(Ui.RADIUS * 0.7))
+	groove.border_color = Color(0, 0, 0, 0.35)
+	groove.border_width_top = 4
+	draw_style_box(groove, inset)
+	if slot_style and pressure > 0 and (last_free or pressure == 2):
+		var k: float = 0.5 if still else 0.5 + 0.2 * sin(_t * 3.0)
+		var glow: StyleBoxFlat = Ui.box(Color(Ui.WARN, 0.12 + 0.1 * k), Ui.RADIUS)
+		glow.border_color = Color(Ui.WARN, 0.55 + 0.35 * k)
+		glow.set_border_width_all(5)
+		draw_style_box(glow, rect)
 	if highlighted:
 		var k: float = 0.5 + 0.5 * sin(_t * 6.0)
 		var ring: StyleBoxFlat = Ui.box(Color(0, 0, 0, 0), Ui.RADIUS)

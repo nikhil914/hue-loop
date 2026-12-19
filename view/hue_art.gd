@@ -63,6 +63,7 @@ static func draw_roller(ci: CanvasItem, font: Font, c: Vector2, size: Vector2, c
 	ci.draw_rect(Rect2(rect.position + Vector2(cap_w * 0.4, size.y * 0.18), Vector2(cap_w, size.y * 0.64)), Color(col.darkened(0.3), alpha))
 	ci.draw_rect(Rect2(rect.end - Vector2(cap_w * 1.4, size.y * 0.82), Vector2(cap_w, size.y * 0.64)), Color(col.darkened(0.3), alpha))
 	ci.draw_rect(Rect2(rect.position + Vector2(cap_w * 1.8, size.y * 0.16), Vector2(size.x - cap_w * 3.6, size.y * 0.1)), Color(1, 1, 1, 0.3 * alpha))
+	ci.draw_rect(Rect2(rect.position + Vector2(cap_w * 1.8, size.y * 0.7), Vector2(size.x - cap_w * 3.6, size.y * 0.12)), Color(0, 0, 0, 0.16 * alpha))
 	var ink: Color = Color(ink_for(col), alpha)
 	var fs: int = int(size.y * 0.5)
 	if show_symbol:
