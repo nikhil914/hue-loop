@@ -125,6 +125,7 @@ var _tints: Dictionary = {}
 var _w: int = 0
 var _h: int = 0
 var _shown: PackedInt32Array = PackedInt32Array()
+var _sym_count: PackedInt32Array = PackedInt32Array()
 var _initial: PackedInt32Array = PackedInt32Array()
 var _tile_colors: PackedColorArray = PackedColorArray()
 var _style: Dictionary = {}
@@ -146,6 +147,7 @@ var _part_t: PackedFloat32Array = PackedFloat32Array()
 var _part_size: PackedFloat32Array = PackedFloat32Array()
 var _part_col: PackedColorArray = PackedColorArray()
 var _next_part: int = 0
+var _blob_n: int = 0
 var _drop_pos: PackedVector3Array = PackedVector3Array()
 var _drop_t: PackedFloat32Array = PackedFloat32Array()
 var _win_t: float = -1.0
@@ -303,6 +305,7 @@ func _multi(mesh: Mesh, count: int, mat: Material, parent: Node, shadows: bool =
 		mm.set_instance_color(i, Color.WHITE)
 	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	mmi.multimesh = mm
+	mm.set_meta("node", mmi)
 	mmi.material_override = mat
 	if not shadows:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -316,15 +319,16 @@ static func _hidden() -> Transform3D:
 
 func _build_pools() -> void:
 	var slots: int = 6
-	_sleeves = _multi(MeshKit.chamfer_cylinder(ROLLER_R, SLEEVE_L, 0.07, 18), slots, _m_sleeve, _view)
-	_handles = _multi(MeshKit.roller_handle(), slots, _m_vc, _view)
+	# Moving pieces get blob shadows; only the still board casts real ones.
+	_sleeves = _multi(MeshKit.chamfer_cylinder(ROLLER_R, SLEEVE_L, 0.07, 18), slots, _m_sleeve, _view, false)
+	_handles = _multi(MeshKit.roller_handle(), slots, _m_vc, _view, false)
 	_rings = _multi(MeshKit.chamfer_cylinder(ROLLER_R + 0.02, 0.035, 0.01, 18), slots * MAX_RINGS, _m_vc, _view, false)
 	_blobs = _multi(_flat_quad(), slots + DROPS, _m_blob, _view, false)
 	var line: BoxMesh = BoxMesh.new()
 	line.size = Vector3.ONE
 	_aims = _multi(line, slots, _m_fx, _view, false)
 	_targets = _multi(MeshKit.ring(0.4, 0.5, 24), slots, _m_fx, _view, false)
-	_pops = _multi(MeshKit.rounded_box(Vector3(TILE_SIZE, TILE_H, TILE_SIZE), 0.1, 2, true), POPS, _m_tile, _view, false)
+	_pops = _multi(MeshKit.rounded_box(Vector3(TILE_SIZE, TILE_H, TILE_SIZE), 0.1, 1, true), POPS, _m_tile, _view, false)
 	var dot: SphereMesh = SphereMesh.new()
 	dot.radius = 0.5
 	dot.height = 1.0
@@ -332,7 +336,7 @@ func _build_pools() -> void:
 	dot.rings = 3
 	_parts = _multi(dot, PARTS, _m_fx, _view, false)
 	_drops = _multi(_pin_mesh(), DROPS, _m_vc, _view, false)
-	_drums = _multi(MeshKit.chamfer_cylinder(0.2, 0.3, 0.05, 16), 4, _m_vc, _view)
+	_drums = _multi(MeshKit.chamfer_cylinder(0.2, 0.3, 0.05, 16), 4, _m_vc, _view, false)
 	for i: int in POPS:
 		_pop_cell.append(Vector2i.ZERO)
 	_pop_col.resize(POPS)
@@ -385,6 +389,7 @@ func _rebuild_board() -> void:
 	_shown = PackedInt32Array()
 	_shown.resize(_w * _h)
 	_shown.fill(-99)
+	_sym_count.resize(HueArt.SYMBOLS.size())
 	_tile_colors = PackedColorArray()
 	var lift: float = float(_style["tile_lift"])
 	for c: Color in colors:
@@ -413,8 +418,8 @@ func _rebuild_board() -> void:
 		for mm: MultiMesh in _symbols:
 			(mm.get_meta("node") as Node).queue_free()
 	_symbols.clear()
-	_tiles = _board_multi(MeshKit.rounded_box(Vector3(TILE_SIZE, TILE_H, TILE_SIZE), 0.1, 2, true), _m_tile, true)
-	_pinheads = _board_multi(_pin_mesh(), _m_vc, true)
+	_tiles = _board_multi(MeshKit.rounded_box(Vector3(TILE_SIZE, TILE_H, TILE_SIZE), 0.1, 1, true), _m_tile, true)
+	_pinheads = _board_multi(_pin_mesh(), _m_vc, false)
 	if symbols_on_tiles:
 		for name: String in HueArt.SYMBOLS:
 			_symbols.append(_board_multi(MeshKit.symbol(name, 0.05), _m_vc, false))
@@ -423,10 +428,13 @@ func _rebuild_board() -> void:
 
 
 func _board_multi(mesh: Mesh, mat: Material, shadows: bool) -> MultiMesh:
-	var mm: MultiMesh = _multi(mesh, _w * _h, mat, _board, shadows)
-	var node: Node = _board.get_child(_board.get_child_count() - 1)
-	mm.set_meta("node", node)
-	return mm
+	return _multi(mesh, _w * _h, mat, _board, shadows)
+
+
+## Draws the first n instances; an empty pool is hidden so it costs no draw call.
+static func _show(mm: MultiMesh, n: int) -> void:
+	mm.visible_instance_count = n
+	(mm.get_meta("node") as Node3D).visible = n > 0
 
 
 ## One plain material per tint, cached, so static parts need no vertex colours of their own.
@@ -721,42 +729,41 @@ func _process(delta: float) -> void:
 		_sync_tiles()
 
 
-func _sync_tiles(force: bool = false) -> void:
+## Writes the visible tiles, pins and marks into their MultiMeshes, packed at the front, so
+## empty cells cost nothing to draw.
+func _sync_tiles(_force: bool = false) -> void:
 	if _tiles == null:
 		return
 	var b: HueBoard = game.board
 	var reveal: bool = _win_t >= 0.0
+	var nt: int = 0
+	var np: int = 0
+	_sym_count.fill(0)
 	for y: int in _h:
+		var k: float = _reveal_scale(y) if reveal else 1.0
 		for x: int in _w:
 			var i: int = y * _w + x
+			_shown[i] = b.cells[i]
 			var v: int = _initial[i] if reveal else b.cells[i]
-			if reveal and v == HueBoard.PIN:
-				v = HueBoard.EMPTY
-			if v == _shown[i] and not force and not reveal:
+			if (reveal and v == HueBoard.PIN) or v == HueBoard.EMPTY or k <= 0.001:
 				continue
-			_shown[i] = v
 			var c: Vector2i = Vector2i(x, y)
-			var k: float = 1.0
-			if reveal:
-				k = _reveal_scale(y)
-			var xf: Transform3D = Transform3D(Basis.from_scale(Vector3(k, k, k)), cell_world(c))
-			if v >= 0 or v == HueBoard.PIN:
-				_tiles.set_instance_transform(i, xf if k > 0.001 else _hidden())
-				_tiles.set_instance_color(i, _tile_colors[v] if v >= 0 else pin_color)
-			else:
-				_tiles.set_instance_transform(i, _hidden())
+			_tiles.set_instance_transform(nt, Transform3D(Basis.from_scale(Vector3(k, k, k)), cell_world(c)))
+			_tiles.set_instance_color(nt, _tile_colors[v] if v >= 0 else pin_color)
+			nt += 1
 			if v == HueBoard.PIN:
-				_pinheads.set_instance_transform(i, Transform3D(Basis.IDENTITY, cell_world(c, BASE_TOP + TILE_H + 0.06)))
-				_pinheads.set_instance_color(i, Color("#4a4f5c"))
-			else:
-				_pinheads.set_instance_transform(i, _hidden())
-			for s: int in _symbols.size():
-				if v == s and k > 0.001:
-					var sym: Transform3D = Transform3D(Basis.from_scale(Vector3(0.42, 1.0, 0.42) * k), cell_world(c, BASE_TOP + TILE_H * (0.5 + k * 0.5)))
-					_symbols[s].set_instance_transform(i, sym)
-					_symbols[s].set_instance_color(i, HueArt.ink_for(_tile_colors[v]))
-				else:
-					_symbols[s].set_instance_transform(i, _hidden())
+				_pinheads.set_instance_transform(np, Transform3D(Basis.IDENTITY, cell_world(c, BASE_TOP + TILE_H + 0.06)))
+				_pinheads.set_instance_color(np, Color("#4a4f5c"))
+				np += 1
+			elif v < _symbols.size():
+				var n: int = _sym_count[v]
+				_symbols[v].set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(0.42, 1.0, 0.42) * k), cell_world(c, BASE_TOP + TILE_H * (0.5 + k * 0.5))))
+				_symbols[v].set_instance_color(n, HueArt.ink_for(_tile_colors[v]))
+				_sym_count[v] = n + 1
+	_show(_tiles, nt)
+	_show(_pinheads, np)
+	for k: int in _symbols.size():
+		_show(_symbols[k], _sym_count[k])
 
 
 func _reveal_scale(y: int) -> float:
@@ -801,19 +808,16 @@ func _initial_colour(k: int) -> int:
 func _update_rollers(delta: float) -> void:
 	var belt: Array[HueGame.Roller] = game.belt
 	var slots: int = _labels.size()
+	var nr: int = 0
+	var na: int = 0
+	var nb: int = 0
 	var playing: bool = game.state == HueGame.State.PLAYING
 	var f: float = frac if playing else 0.0
 	for i: int in slots:
 		if i >= belt.size():
-			_sleeves.set_instance_transform(i, _hidden())
-			_handles.set_instance_transform(i, _hidden())
-			_blobs.set_instance_transform(i, _hidden())
-			_aims.set_instance_transform(i, _hidden())
-			_targets.set_instance_transform(i, _hidden())
-			for k: int in MAX_RINGS:
-				_rings.set_instance_transform(i * MAX_RINGS + k, _hidden())
 			_labels[i].visible = false
 			continue
+		nb = i + 1
 		var r: HueGame.Roller = belt[i]
 		var p: Vector3 = stop_world(r.stop).lerp(stop_world(r.stop + 1), f)
 		var basis: Basis = _side_basis(r.stop).slerp(_side_basis(r.stop + 1), f)
@@ -838,14 +842,11 @@ func _update_rollers(delta: float) -> void:
 		_blobs.set_instance_transform(i, Transform3D(basis.scaled_local(Vector3(1.05, 1.0, 0.6) * k), Vector3(p.x, BELT_Y + 0.012, p.z)))
 		_blobs.set_instance_color(i, Color(1, 1, 1, 1.0 - bob * 4.0))
 		var ink: Color = col.darkened(0.4)
-		for ring: int in MAX_RINGS:
-			var idx: int = i * MAX_RINGS + ring
-			if ring < r.charge:
-				var along: float = -SLEEVE_L * 0.42 + (ring + 0.5) * SLEEVE_L * 0.84 / float(r.charge)
-				_rings.set_instance_transform(idx, Transform3D(lay.scaled_local(s), centre + basis.x * along * s.y))
-				_rings.set_instance_color(idx, ink)
-			else:
-				_rings.set_instance_transform(idx, _hidden())
+		for ring: int in mini(r.charge, MAX_RINGS):
+			var along: float = -SLEEVE_L * 0.42 + (ring + 0.5) * SLEEVE_L * 0.84 / float(mini(r.charge, MAX_RINGS))
+			_rings.set_instance_transform(nr, Transform3D(lay.scaled_local(s), centre + basis.x * along * s.y))
+			_rings.set_instance_color(nr, ink)
+			nr += 1
 		var l: Label3D = _labels[i]
 		l.visible = not empty
 		if _label_charge[i] != r.charge:
@@ -858,13 +859,17 @@ func _update_rollers(delta: float) -> void:
 			var bpt: Vector3 = cell_world(t, BASE_TOP + TILE_H + 0.1)
 			var d: Vector3 = bpt - a
 			var side: Vector3 = d.normalized().cross(Vector3.UP) * 0.11
-			_aims.set_instance_transform(i, Transform3D(Basis(d, Vector3(0, 0.02, 0), side), (a + bpt) * 0.5))
-			_aims.set_instance_color(i, Color(_tile_colors[r.colour], 0.45))
-			_targets.set_instance_transform(i, Transform3D(Basis.IDENTITY, bpt + Vector3(0, 0.02, 0)))
-			_targets.set_instance_color(i, Color(_tile_colors[r.colour], 0.95))
-		else:
-			_aims.set_instance_transform(i, _hidden())
-			_targets.set_instance_transform(i, _hidden())
+			_aims.set_instance_transform(na, Transform3D(Basis(d, Vector3(0, 0.02, 0), side), (a + bpt) * 0.5))
+			_aims.set_instance_color(na, Color(_tile_colors[r.colour], 0.45))
+			_targets.set_instance_transform(na, Transform3D(Basis.IDENTITY, bpt + Vector3(0, 0.02, 0)))
+			_targets.set_instance_color(na, Color(_tile_colors[r.colour], 0.95))
+			na += 1
+	_show(_rings, nr)
+	_show(_aims, na)
+	_show(_targets, na)
+	_show(_sleeves, nb)
+	_show(_handles, nb)
+	_blob_n = nb
 
 
 func _side_basis(stop: int) -> Basis:
@@ -873,36 +878,39 @@ func _side_basis(stop: int) -> Basis:
 
 
 func _update_effects(delta: float) -> void:
+	var n: int = 0
 	for i: int in POPS:
 		if _pop_t[i] <= 0.0:
-			_pops.set_instance_transform(i, _hidden())
 			continue
 		_pop_t[i] = maxf(0.0, _pop_t[i] - delta)
 		var k: float = 1.0 - _pop_t[i] / _pop_len[i]
 		if reduce_motion:
-			_pops.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - k)), cell_world(_pop_cell[i])))
+			_pops.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - k)), cell_world(_pop_cell[i])))
 		else:
 			var up: float = 0.35 * sin(k * PI * 0.5)
 			var sc: float = 1.0 - k * k
 			var b: Basis = Basis(Vector3.UP, k * PI * 0.5).scaled_local(Vector3(sc, sc * (1.0 + 0.2 * k), sc))
-			_pops.set_instance_transform(i, Transform3D(b, cell_world(_pop_cell[i]) + Vector3(0, up, 0)))
-		_pops.set_instance_color(i, _pop_col[i])
+			_pops.set_instance_transform(n, Transform3D(b, cell_world(_pop_cell[i]) + Vector3(0, up, 0)))
+		_pops.set_instance_color(n, _pop_col[i])
+		n += 1
+	_show(_pops, n)
+	n = 0
 	for i: int in PARTS:
 		if _part_t[i] <= 0.0:
-			_parts.set_instance_transform(i, _hidden())
 			continue
 		_part_t[i] -= delta
 		_part_vel[i] += Vector3(0, -9.0, 0) * delta
 		_part_vel[i] *= 1.0 - 1.5 * delta
 		_part_pos[i] += _part_vel[i] * delta
 		var sz: float = _part_size[i] * clampf(_part_t[i] * 3.0, 0.0, 1.0)
-		_parts.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * sz), _part_pos[i]))
-		_parts.set_instance_color(i, _part_col[i])
+		_parts.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * sz), _part_pos[i]))
+		_parts.set_instance_color(n, _part_col[i])
+		n += 1
+	_show(_parts, n)
+	n = 0
+	var nb: int = _blob_n
 	for i: int in DROPS:
-		var bi: int = _labels.size() + i
 		if _drop_t[i] <= 0.0:
-			_drops.set_instance_transform(i, _hidden())
-			_blobs.set_instance_transform(bi, _hidden())
 			continue
 		_drop_t[i] = maxf(0.0, _drop_t[i] - delta)
 		var k: float = 1.0 - _drop_t[i] / PIN_TIME
@@ -910,10 +918,14 @@ func _update_effects(delta: float) -> void:
 		var p: Vector3 = _drop_pos[i] + Vector3(0, y, 0)
 		var sc: float = 1.0 - k
 		var tilt: Basis = Basis(Vector3.RIGHT, k * 1.4) if not reduce_motion else Basis.IDENTITY
-		_drops.set_instance_transform(i, Transform3D(tilt.scaled_local(Vector3.ONE * sc), p))
-		_drops.set_instance_color(i, Color("#4a4f5c"))
-		_blobs.set_instance_transform(bi, Transform3D(Basis.from_scale(Vector3(0.4, 1, 0.4) * sc), Vector3(p.x, BASE_TOP + TILE_H + 0.01, p.z)))
-		_blobs.set_instance_color(bi, Color(1, 1, 1, sc))
+		_drops.set_instance_transform(n, Transform3D(tilt.scaled_local(Vector3.ONE * sc), p))
+		_drops.set_instance_color(n, Color("#4a4f5c"))
+		_blobs.set_instance_transform(nb, Transform3D(Basis.from_scale(Vector3(0.4, 1, 0.4) * sc), Vector3(p.x, BASE_TOP + TILE_H + 0.01, p.z)))
+		_blobs.set_instance_color(nb, Color(1, 1, 1, sc))
+		n += 1
+		nb += 1
+	_show(_drops, n)
+	_show(_blobs, nb)
 
 
 func _draw_overlay() -> void:

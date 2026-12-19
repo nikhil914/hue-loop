@@ -16,6 +16,9 @@ var _level: int = 0
 var _game: Control
 ## Date key while a daily is in play, "" for a picture.
 var _daily: String = ""
+var _version_taps: int = 0
+var _perf: Label
+var _perf_t: float = 0.0
 
 
 func app_title() -> String:
@@ -142,6 +145,34 @@ func _ready() -> void:
 	add_child(_root)
 	open_app()
 	first_screen()
+	_sync_perf_overlay()
+
+
+## Debug builds only: fps, draw calls and primitives in the corner.
+func _sync_perf_overlay() -> void:
+	var on: bool = OS.is_debug_build() and Save.flag("perf_overlay", false)
+	if on and _perf == null:
+		_perf = Ui.label("", Ui.FONT_TINY, Ui.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		_perf.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		_perf.position = Vector2(-420, 8)
+		_perf.size = Vector2(400, 120)
+		_perf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_perf.add_theme_color_override("font_outline_color", Color.BLACK)
+		_perf.add_theme_constant_override("outline_size", 6)
+		add_child(_perf)
+	elif not on and _perf != null:
+		_perf.queue_free()
+		_perf = null
+
+
+func _process(delta: float) -> void:
+	if _perf == null:
+		return
+	_perf_t -= delta
+	if _perf_t > 0.0:
+		return
+	_perf_t = 0.5
+	_perf.text = "%d fps\n%d draws\n%d prims" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))]
 
 
 func _notification(what: int) -> void:
@@ -386,7 +417,18 @@ func show_settings() -> void:
 	list.add_child(reset)
 	list.add_child(Ui.label("Font: Fredoka, SIL Open Font License 1.1", Ui.FONT_TINY, Ui.MUTED))
 	var version: String = str(ProjectSettings.get_setting("application/config/version", ""))
-	list.add_child(Ui.label("%s %s" % [app_title(), version], Ui.FONT_TINY, Ui.MUTED))
+	var ver: Label = Ui.label("%s %s" % [app_title(), version], Ui.FONT_TINY, Ui.MUTED)
+	if OS.is_debug_build():
+		# Debug builds: tap the version five times for the frame overlay.
+		ver.mouse_filter = Control.MOUSE_FILTER_STOP
+		ver.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+				_version_taps += 1
+				if _version_taps >= 5:
+					_version_taps = 0
+					Save.set_value("perf_overlay", not Save.flag("perf_overlay", false))
+					_sync_perf_overlay())
+	list.add_child(ver)
 	scroll.add_child(list)
 	box.add_child(scroll)
 	_root.add_child(box)

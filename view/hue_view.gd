@@ -56,6 +56,8 @@ var _overflow: HueGame.Roller
 var _reduce: bool = false
 var _charges: Dictionary = {}
 var _pulse_hint: float = 0.0
+var _watch: QualityWatch
+var _offer: Control
 var _lap: Dictionary = {}
 
 ## Play record for the results sheet, goals and stats.
@@ -213,11 +215,54 @@ func rebuild_stage() -> void:
 	_refresh()
 
 
+## Auto graphics: drop a level when frames run slow; on Saver, offer the Simple board once.
+func _watch_frame(delta: float) -> void:
+	if str(Save.get_value("graphics", "auto")) != "auto" or not (board is HueStage3D):
+		return
+	if _watch == null:
+		_watch = QualityWatch.new(graphics_mode(), Save.flag("simple_offered", false))
+	match _watch.push(delta):
+		"step_down":
+			Save.set_value("auto_level", _watch.level_name())
+			rebuild_stage()
+		"offer_simple":
+			Save.set_value("simple_offered", true)
+			_offer_simple()
+
+
+func _offer_simple() -> void:
+	var box: PanelContainer = Ui.panel(Ui.PANEL_HI)
+	var v: VBoxContainer = Ui.vbox(Ui.GAP_M)
+	v.add_child(Ui.label("The 3D board is running slowly on this phone. Switch to the Simple board?", Ui.FONT_SMALL, Ui.TEXT))
+	var row: HBoxContainer = Ui.hbox(Ui.GAP_M)
+	var yes: Button = Ui.button("Use Simple board", func() -> void:
+		Save.set_value("graphics", "simple")
+		_close_offer()
+		rebuild_stage())
+	var no: Button = Ui.quiet(Ui.button("Keep 3D", _close_offer))
+	for b: Button in [yes, no]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	v.add_child(row)
+	box.add_child(v)
+	add_child(box)
+	move_child(box, message.get_index())
+	_offer = box
+	yes.grab_focus.call_deferred()
+
+
+func _close_offer() -> void:
+	if _offer != null:
+		_offer.queue_free()
+		_offer = null
+
+
 func _step_time() -> float:
 	return step_seconds * (FAST_FACTOR if Save.flag("fast", false) else 1.0)
 
 
 func _process(delta: float) -> void:
+	_watch_frame(delta)
 	if _pulse_hint > 0.0:
 		_pulse_hint = maxf(0.0, _pulse_hint - delta)
 		var k: float = 0.0 if _reduce else 0.5 + 0.5 * sin(_pulse_hint * 6.0)
