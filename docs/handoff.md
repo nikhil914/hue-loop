@@ -49,7 +49,7 @@ All paths are relative to the repository root.
 | `export_presets.cfg` | One Android preset. Package `com.redbrickdev.hueloop`, arm64-v8a and armeabi-v7a, no Gradle build, app data backup off. Exports exclude `tests/*`, `tools/*`, `addons/*` |
 | `main.tscn`, `main.gd` | Entry scene. `main.gd` extends `Shell` (`kit/shell.gd`) and plugs in the title, levels and game view |
 | `rules/` | Game rules, no Node dependencies: `hue_board.gd` (HueBoard), `hue_game.gd` (HueGame), `hue_level.gd` (HueLevel), `hue_level_set.gd` (HueLevelSet), `hue_coach.gd` (plain-language status for the HUD, toasts and screen readers), `hue_hint.gd` (hint picker) |
-| `view/` | Thin views that draw rules state and forward input: `hue_view.gd`, `hue_board_view.gd`, `hue_queue.gd`, `hue_roller_button.gd`, `hue_picture.gd`, `hue_art.gd`, `hue_help.gd`, `hue_help_diagram.gd` |
+| `view/` | Thin views that draw rules state and forward input: `hue_view.gd`, `hue_stage.gd`, `hue_stage_2d.gd`, `hue_queue.gd`, `hue_roller_button.gd`, `hue_picture.gd`, `hue_art.gd`, `hue_help.gd`, `hue_help_diagram.gd` |
 | `data/` | Balance: `levels.tres` (HueLevelSet, written by `tools/make_levels.gd`) |
 | `tools/` | `make_levels.gd` regenerates the balance data. Run with `godot --headless --path . -s res://tools/make_levels.gd`. The tuning tables live at the top of that script. `test.sh`, `build_apk.sh` and `shot.sh` (+ `shot.gd`) run the tests, export the APK and take screenshots |
 | `tests/unit/` | GUT tests: `test_hue_board.gd` (9), `test_hue_game.gd` (11), `test_hue_coach.gd` (7), `test_hue_hint.gd` (5), `test_hue_view.gd` (5), `test_progress.gd` (6) |

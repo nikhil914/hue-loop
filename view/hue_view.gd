@@ -26,7 +26,7 @@ var colors: PackedColorArray
 var step_seconds: float = 0.07
 var hints_left: int = HINTS_PER_TRY
 
-var board: HueBoardView
+var board: HueStage
 var progress: ProgressBar
 var progress_label: Label
 var belt_label: Label
@@ -93,16 +93,7 @@ func _build() -> void:
 	hud.add_child(belt_label)
 	add_child(hud)
 
-	board = HueBoardView.new()
-	board.game = game
-	board.colors = colors
-	board.pin_color = level_set.pin_color
-	board.symbols_on_tiles = Save.flag("symbols", false)
-	board.aim_lines = Save.flag("aim", true)
-	board.reduce_motion = _reduce
-	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	board.focus_mode = Control.FOCUS_NONE
+	board = _make_stage()
 	add_child(board)
 
 	message = Ui.label("", Ui.FONT_SMALL, Ui.MUTED)
@@ -165,6 +156,20 @@ func _build() -> void:
 
 	if not lane_buttons.is_empty():
 		lane_buttons[0].grab_focus.call_deferred()
+
+
+func _make_stage() -> HueStage:
+	var s: HueStage = HueStage2D.new()
+	s.game = game
+	s.colors = colors
+	s.pin_color = level_set.pin_color
+	s.symbols_on_tiles = Save.flag("symbols", false)
+	s.aim_lines = Save.flag("aim", true)
+	s.reduce_motion = _reduce
+	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.focus_mode = Control.FOCUS_NONE
+	return s
 
 
 func _step_time() -> float:
@@ -429,8 +434,7 @@ func toggle_speed() -> void:
 
 func restart() -> void:
 	game = HueGame.new(level, level_set.letters)
-	board.game = game
-	board.queue_redraw()
+	board.reset_game(game)
 	hints_left = HINTS_PER_TRY
 	_acc = 0.0
 	_ended = false
