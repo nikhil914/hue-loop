@@ -39,3 +39,40 @@ Rules, level data, stars, hint counts and seeds stay as they are.
 | Busiest (4 rollers, 6 wipes, win burst) | 463 | 29,421 |
 
 Tests: 43, all green. Screenshots: `docs/screens/3d/before/`.
+
+## Result (1.2.0)
+
+### Performance
+
+`tools/perf.sh`, OpenGL 3 under xvfb, Graphics High. "Board" is the 3D SubViewport alone, shadow pass included; "screen" adds the 2D HUD, tray, lanes and buttons. Frame times under a software renderer mean nothing, so they are not listed.
+
+| State | Screen draw calls | Screen primitives | Board draw calls | Board primitives | Budget |
+|---|---|---|---|---|---|
+| Small board (Heart, 8x7) | 84 | 18,454 | 11 | 9,150 | 90 calls, 60k primitives |
+| Biggest board (Flower, 12x12) | 100 | 39,640 | 14 | 28,470 | 90 calls, 60k primitives |
+| Busiest (4 rollers, 6 wipes, win burst) | 100 | 38,536 | 22 | 28,612 | 90 calls, 60k primitives |
+
+Primitives are within budget. The 3D board takes 11 to 22 draw calls; the whole screen is 84 to 100 against a budget of 90, down from 165 to 463 in 1.1.0. Almost all of it is the 2D controls below the board.
+
+Other budget items: 1 directional light, shadows on High only, shadow map 2048. At most 64 live particles. Effect pools are fixed and packed, and empty pools are hidden. With colour symbols on, the biggest board builds 26 mesh nodes (budget 60) and 8 materials (budget 8), both checked by `test_hue_stage.gd`.
+
+### Ethical checks
+
+| Never | In 1.2.0 |
+|---|---|
+| Guilt or loss copy | Streak lines are neutral; a missed day reads "Your streak was kept with a freeze" |
+| Streak reset that erases history | Two freezes; best streak and days played always shown |
+| Fake scarcity, countdowns, limited-time looks | The last 7 dailies stay playable as practice; every look stays earnable |
+| Endless auto-advance | Results sheet with Next, Replay and Levels; nothing advances on its own |
+| Rewards for logging in or time spent | Goals and achievements count play only |
+| Random drops, mystery boxes | Every look shows its exact condition and progress |
+| Rigged near-misses or adaptive odds | The daily seed comes from the date only; rules unchanged |
+| New currencies, energy, timers | None |
+| Notifications | None |
+
+### Not done, and why
+
+- The tray and lanes stay 2D buttons (now drawn as wood) so touch targets, keyboard keys and screen reader names stay exactly as in 1.1.0. The 3D board takes no input.
+- No music exists, so there is nothing to duck.
+- 1.1.0 has one theme and no text size setting, so screenshots are dark only.
+- Real phone frame rate is untested; see the phone check in the pull request.

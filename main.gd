@@ -421,7 +421,10 @@ func show_stats() -> void:
 		var a: Label = Ui.label(r[0], Ui.FONT_SMALL, Ui.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(a)
-		row.add_child(Ui.label(r[1], Ui.FONT_SMALL, Ui.TEXT, HORIZONTAL_ALIGNMENT_RIGHT))
+		var b: Label = Ui.label(r[1], Ui.FONT_SMALL, Ui.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+		b.autowrap_mode = TextServer.AUTOWRAP_OFF
+		row.add_child(b)
+		row.accessibility_name = "%s: %s" % [r[0], r[1]]
 		list.add_child(row)
 	list.add_child(Ui.label("Achievements", Ui.FONT, Ui.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
 	for id: String in HueAchievements.LIST:

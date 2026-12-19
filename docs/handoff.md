@@ -9,7 +9,7 @@ Everything needed to pick up Hue Loop as its own project, without reading the re
 | Game | Hue Loop |
 | Type | Standalone Android app, portrait |
 | Package | `com.redbrickdev.hueloop` |
-| Version | 1.1.0 (version code 2) in code, not released yet. Latest release is 1.0.0 |
+| Version | 1.2.0 (version code 3) in code: 3D board and daily play. Latest release is 1.0.0 |
 | Engine | Godot 4.6.3 stable, GDScript, Compatibility renderer |
 | Tests | GUT 9.6.1, kept in `addons/gut` |
 | Code | [nikhil914/hue-loop](https://github.com/nikhil914/hue-loop), split out of [`apps/hue_loop/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/hue_loop) in [nikhil914/rolling-towers](https://github.com/nikhil914/rolling-towers) with its history |
@@ -48,12 +48,12 @@ All paths are relative to the repository root.
 | `project.godot` | Project settings: 1080x1920 portrait, `canvas_items` stretch, `expand` aspect, autoloads `Save` and `Sfx` |
 | `export_presets.cfg` | One Android preset. Package `com.redbrickdev.hueloop`, arm64-v8a and armeabi-v7a, no Gradle build, app data backup off. Exports exclude `tests/*`, `tools/*`, `addons/*` |
 | `main.tscn`, `main.gd` | Entry scene. `main.gd` extends `Shell` (`kit/shell.gd`) and plugs in the title, levels and game view |
-| `rules/` | Game rules, no Node dependencies: `hue_board.gd` (HueBoard), `hue_game.gd` (HueGame), `hue_level.gd` (HueLevel), `hue_level_set.gd` (HueLevelSet), `hue_coach.gd` (plain-language status for the HUD, toasts and screen readers), `hue_hint.gd` (hint picker) |
-| `view/` | Thin views that draw rules state and forward input: `hue_view.gd`, `hue_stage.gd`, `hue_stage_2d.gd`, `hue_queue.gd`, `hue_roller_button.gd`, `hue_picture.gd`, `hue_art.gd`, `hue_help.gd`, `hue_help_diagram.gd` |
+| `rules/` | Game rules, no Node dependencies: `hue_board.gd` (HueBoard), `hue_game.gd` (HueGame), `hue_level.gd` (HueLevel), `hue_level_set.gd` (HueLevelSet), `hue_coach.gd` (plain-language status for the HUD, toasts and screen readers), `hue_hint.gd` (hint picker). Play around the rules (1.2.0): `hue_daily.gd` (daily picture from the date seed), `hue_streak.gd` (forgiving streak), `hue_goals.gd` (three daily goals), `hue_looks.gd` (earned looks and their colours), `hue_achievements.gd`, `hue_journal.gd` (records days and finished games into the save) |
+| `view/` | Thin views that draw rules state and forward input: `hue_view.gd` (game screen, owns the game and its clock), `hue_stage.gd` (board drawer interface), `hue_stage_3d.gd` (3D workbench in a SubViewport), `hue_stage_2d.gd` (flat board, the Simple board setting), `mesh_kit.gd` (meshes built in code), `hue_hero.gd` (3D title art), `hue_queue.gd`, `hue_roller_button.gd`, `hue_picture.gd`, `hue_art.gd`, `hue_help.gd`, `hue_help_diagram.gd` |
 | `data/` | Balance: `levels.tres` (HueLevelSet, written by `tools/make_levels.gd`) |
 | `tools/` | `make_levels.gd` regenerates the balance data. Run with `godot --headless --path . -s res://tools/make_levels.gd`. The tuning tables live at the top of that script. `test.sh`, `build_apk.sh` and `shot.sh` (+ `shot.gd`) run the tests, export the APK and take screenshots |
-| `tests/unit/` | GUT tests: `test_hue_board.gd` (9), `test_hue_game.gd` (11), `test_hue_coach.gd` (7), `test_hue_hint.gd` (5), `test_hue_view.gd` (5), `test_progress.gd` (6) |
-| `kit/` | Shell shared with the other small games, first copied from [`apps/_kit/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/_kit) in rolling-towers and now kept here: `save.gd` (JSON save in `user://save.json`), `sfx.gd` (synthesised tones and haptics), `shell.gd` (title, level grid, settings, results, Android back), `ui.gd`, `star_row.gd`, `icon_button.gd`, `loop_logo.gd`, `progress.gd`, Fredoka font and its OFL licence |
+| `tests/unit/` | GUT tests (88): `test_hue_board.gd` (9), `test_hue_game.gd` (11), `test_hue_coach.gd` (7), `test_hue_hint.gd` (5), `test_hue_view.gd` (5), `test_progress.gd` (6), `test_hue_stage.gd` (7), `test_hue_looks.gd` (4), `test_effects_clock.gd` (3), `test_quality_watch.gd` (6), `test_hue_daily.gd` (6, includes 400 days of dailies won by the hint picker), `test_hue_streak.gd` (7), `test_hue_goals.gd` (4), `test_hue_journal.gd` (8, includes loading a 1.1.0 save) |
+| `kit/` | Shell shared with the other small games, first copied from [`apps/_kit/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/_kit) in rolling-towers and now kept here: `save.gd` (JSON save in `user://save.json`), `sfx.gd` (synthesised tones and haptics), `shell.gd` (title, level grid, settings, results, daily host, Android back), `effects_clock.gd` (hit stop and shake), `quality_watch.gd` (Auto graphics level), `ui.gd`, `star_row.gd`, `icon_button.gd`, `loop_logo.gd`, `progress.gd`, Fredoka font and its OFL licence |
 | `icon/` | `icon_192.png`, adaptive `foreground.png` and `background.png` (432x432) |
 
 Also in this repository:
@@ -64,6 +64,7 @@ Also in this repository:
 | `.github/workflows/release.yml` | Builds, signs and publishes the APK for a `v*` release tag |
 | `docs/release-notes/` | Notes for each release tag, used as the release body |
 | `docs/ui-redesign-prompt.md`, `docs/screenshots/` | The 1.1.0 UI redesign brief and before and after screenshots |
+| `docs/3d-engagement.md`, `docs/screens/3d/` | The 1.2.0 3D and daily play pass: audit, plan, results, before and after screenshots |
 
 ## Build, test, release
 
@@ -93,15 +94,28 @@ Keep the package name and the signing key. Android only installs an update over 
 - All tuning numbers in `.tres`; regenerate with the `tools/` script rather than hand-editing.
 - Seeded `RandomNumberGenerator` and fixed steps, so a level or run replays from its seed.
 - Touch first: hit targets at least 48 dp (about 120 px at 1080 wide); mouse emulation on for desktop.
-- Placeholder art only (`_draw()` shapes, `Label`, `ColorRect`) until an art pass is asked for. UI from Containers.
+- All art made in code: `_draw()` shapes in 2D, meshes from `MeshKit` and materials in GDScript in 3D. No downloaded assets. UI from Containers.
+- 3D is presentation only: the rules decide every wipe; the board animates towards it.
 - Offline. No ads, analytics, network or plugins without asking the owner.
 - Never use names, art, levels or audio of existing games.
 - Git author `Nik <nikhilranjan914@gmail.com>`, Conventional Commit messages, no tool or assistant attribution anywhere.
 - Never create, read or commit keystores or passwords.
 
+## 1.2.0: 3D board and daily play
+
+- Board: `HueView` builds `HueStage3D` unless Graphics is Simple board, then `HueStage2D` (the 1.1.0 drawing). Orthographic camera at 62 degrees, one sun, shadows on High only, blob shadows under rollers, MultiMesh for tiles, pins, marks and every effect pool.
+- Graphics levels: High (shadows, MSAA 2x, full scale), Balanced (no sun shadows, 0.85 scale), Saver (no MSAA, 0.7 scale, no idle motion), Simple board. Auto starts on High and steps down when the 90th percentile frame time stays over 20 ms for 3 s; on Saver it offers the Simple board once.
+- Feel: `EffectsClock` runs hit stop and trauma shake for the board only; the game step clock and `Engine.time_scale` are never touched. Haptics are named patterns in `kit/sfx.gd`, never over 30 ms a pulse.
+- Debug builds: tap the version in Settings five times for an fps, draw call and primitive overlay.
+- Menus run at 30 fps, the play screen at 60.
+- First launch opens straight into picture 1. Daily, goals, looks and stats appear after the first win.
+- New settings keys: `graphics` (auto, high, balanced, saver, simple), `auto_level`, `simple_offered`, `shake` (full, low, off), `perf_overlay`.
+- New save keys, all with defaults so 1.1 saves load unchanged: `daily_results` (by date, 60 days), `streak`, `goals`, `looks`, `stats`, `best_rollers`, `fails`, `hint_offered`, `last_open`.
+- `tools/perf.sh` prints draw calls and primitives for three states; `tools/screens.sh` writes the screenshot set.
+
 ## Open ideas
 
-- More picture packs or a daily picture from a date seed.
+- More picture packs.
 - A level editor that writes the ASCII picture format.
 - Art pass for rollers and the belt (currently `_draw()` shapes).
 - Play Store listing, screenshots, privacy policy page and data safety form (none exist yet for this app).
@@ -110,4 +124,4 @@ Keep the package name and the signing key. Android only installs an update over 
 
 Paste this as the first message or the project instructions of a new project for this game:
 
-> You are working on **Hue Loop**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.hueloop`, current version 1.1.0 (not released yet). The code is at https://github.com/nikhil914/hue-loop. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.
+> You are working on **Hue Loop**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.hueloop`, current version 1.2.0 (not released yet). The code is at https://github.com/nikhil914/hue-loop. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.

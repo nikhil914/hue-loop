@@ -10,7 +10,7 @@ const LIST: Dictionary = {
 	"regular": ["Daily painter", "dailies", [3, 10, 30], "Finish %d daily pictures"],
 	"starry": ["Starry", "three_star", [5, 25, 100], "Win %d times with three stars"],
 	"steady": ["Steady hand", "best_streak", [3, 7, 30], "Reach a %d-day streak"],
-	"goal_getter": ["Goal getter", "goal_sets", [1, 10, 50], "Finish all daily goals on %d days"],
+	"goal_getter": ["Goal getter", "goal_sets", [1, 10, 50], "Days with all daily goals done: %d"],
 	"sweep": ["Clean sweep", "best_lap", [6, 8, 10], "Wipe %d tiles with one roller in one lap"],
 	"hint_free": ["On my own", "nohint_wins", [10, 50, 150], "Win %d pictures without a hint"],
 	"calm": ["Calm hands", "empty_tray_wins", [1], "Win without using the tray once"],
