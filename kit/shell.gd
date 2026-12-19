@@ -6,6 +6,7 @@ extends Control
 const TOP_SAFE: int = 90
 const LEVEL_COLUMNS: int = 3
 const CARD_PICTURE: int = 190
+const GRAPHICS: Array = [["auto", "Auto"], ["high", "High"], ["balanced", "Balanced"], ["saver", "Saver"], ["simple", "Simple board"]]
 
 var _root: MarginContainer
 var _overlay: Control
@@ -301,6 +302,7 @@ func show_settings() -> void:
 	list.add_child(_toggle("Colour symbols on tiles", "symbols", false))
 	list.add_child(_toggle("Aim lines", "aim", true))
 	list.add_child(_toggle("Fast belt", "fast", false))
+	list.add_child(_cycle("Graphics", "graphics", GRAPHICS, "auto"))
 	var tips: Button = Ui.quiet(Ui.button("Replay tips", func() -> void: pass))
 	tips.pressed.connect(func() -> void:
 		Save.reset_tips()
@@ -518,6 +520,32 @@ func _toggle(text: String, key: String, fallback: bool) -> Button:
 	refresh.call()
 	b.toggled.connect(func(_on: bool) -> void:
 		Save.set_value(key, not Save.flag(key, fallback))
+		refresh.call()
+		Sfx.play("tap"))
+	return b
+
+
+## Settings row that steps through fixed choices: [[value, label], ...].
+func _cycle(text: String, key: String, options: Array, fallback: String) -> Button:
+	var b: Button = Ui.quiet(Button.new())
+	b.custom_minimum_size = Vector2(0, Ui.BUTTON_H)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var refresh: Callable = func() -> void:
+		var cur: String = str(Save.get_value(key, fallback))
+		var label: String = str(options[0][1])
+		for o: Array in options:
+			if str(o[0]) == cur:
+				label = str(o[1])
+		b.text = "%s:  %s" % [text, label]
+		b.accessibility_name = b.text
+	refresh.call()
+	b.pressed.connect(func() -> void:
+		var cur: String = str(Save.get_value(key, fallback))
+		var i: int = 0
+		for k: int in options.size():
+			if str(options[k][0]) == cur:
+				i = k
+		Save.set_value(key, str(options[(i + 1) % options.size()][0]))
 		refresh.call()
 		Sfx.play("tap"))
 	return b

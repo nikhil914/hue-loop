@@ -158,8 +158,24 @@ func _build() -> void:
 		lane_buttons[0].grab_focus.call_deferred()
 
 
+## Graphics level in use: "high", "balanced", "saver" or "simple" (the flat board).
+static func graphics_mode() -> String:
+	var g: String = str(Save.get_value("graphics", "auto"))
+	if g == "auto":
+		g = str(Save.get_value("auto_level", "high"))
+	return g if g in ["high", "balanced", "saver", "simple"] else "high"
+
+
 func _make_stage() -> HueStage:
-	var s: HueStage = HueStage2D.new()
+	var mode: String = graphics_mode()
+	var s: HueStage
+	if mode == "simple":
+		s = HueStage2D.new()
+	else:
+		var s3: HueStage3D = HueStage3D.new()
+		s3.quality = mode
+		s3.looks = HueLooks.equipped(Save.get_value("looks", {}), {})
+		s = s3
 	s.game = game
 	s.colors = colors
 	s.pin_color = level_set.pin_color
@@ -170,6 +186,18 @@ func _make_stage() -> HueStage:
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.focus_mode = Control.FOCUS_NONE
 	return s
+
+
+## Swaps the board drawer (after a Graphics change) and keeps the game as it is.
+func rebuild_stage() -> void:
+	var idx: int = board.get_index()
+	var old: HueStage = board
+	board = _make_stage()
+	add_child(board)
+	move_child(board, idx)
+	remove_child(old)
+	old.queue_free()
+	_refresh()
 
 
 func _step_time() -> float:
