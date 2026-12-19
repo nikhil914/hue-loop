@@ -44,7 +44,8 @@ static func title(id: String, t: int) -> String:
 static func goal_text(id: String, stats: Dictionary) -> String:
 	var tiers: Array = LIST[id][2]
 	var t: int = mini(tier(id, stats), tiers.size() - 1)
-	return String(LIST[id][3]) % int(tiers[t])
+	var text: String = LIST[id][3]
+	return text % int(tiers[t]) if text.contains("%d") else text
 
 
 static func value(id: String, stats: Dictionary) -> int:

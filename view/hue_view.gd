@@ -25,6 +25,8 @@ var level_index: int = 0
 var colors: PackedColorArray
 var step_seconds: float = 0.07
 var hints_left: int = HINTS_PER_TRY
+## Offer the hint in a kind line when this picture was lost a few times in a row.
+var stuck_hint: bool = false
 
 var board: HueStage
 var progress: ProgressBar
@@ -53,6 +55,7 @@ var _launched_once: bool = false
 var _overflow: HueGame.Roller
 var _reduce: bool = false
 var _charges: Dictionary = {}
+var _pulse_hint: float = 0.0
 var _lap: Dictionary = {}
 
 ## Play record for the results sheet, goals and stats.
@@ -215,6 +218,10 @@ func _step_time() -> float:
 
 
 func _process(delta: float) -> void:
+	if _pulse_hint > 0.0:
+		_pulse_hint = maxf(0.0, _pulse_hint - delta)
+		var k: float = 0.0 if _reduce else 0.5 + 0.5 * sin(_pulse_hint * 6.0)
+		hint_button.modulate = Color.WHITE.lerp(Ui.GOLD, k * minf(1.0, _pulse_hint)) if _pulse_hint > 0.0 else Color.WHITE
 	_toast = maxf(0.0, _toast - delta)
 	_tip = maxf(0.0, _tip - delta)
 	_run_gap = maxf(0.0, _run_gap - delta)
@@ -418,6 +425,9 @@ func _intro_tips() -> void:
 		if row.contains("#"):
 			_tip_once("pins", "Grey pins block the view. They melt when the tiles round them are gone.")
 			break
+	if stuck_hint:
+		_show_tip("Want a hint? The bulb shows a good next roller.")
+		_pulse_hint = 6.0
 	_show_message()
 
 
@@ -525,7 +535,8 @@ func restart() -> void:
 	_launched_once = false
 	_overflow = null
 	_clear_hint()
-	Save.bump("plays", level_index)
+	if level_index >= 0:
+		Save.bump("plays", level_index)
 	_refresh()
 	_show_message()
 	_say("Restarted. %s" % board_summary())
