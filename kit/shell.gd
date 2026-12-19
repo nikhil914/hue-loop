@@ -6,12 +6,19 @@ extends Control
 const TOP_SAFE: int = 90
 const LEVEL_COLUMNS: int = 3
 const CARD_PICTURE: int = 190
+const SHAKE: Array = [["full", "Full"], ["low", "Low"], ["off", "Off"]]
+const GRAPHICS: Array = [["auto", "Auto"], ["high", "High"], ["balanced", "Balanced"], ["saver", "Saver"], ["simple", "Simple board"]]
 
 var _root: MarginContainer
 var _overlay: Control
 var _screen: String = ""
 var _level: int = 0
 var _game: Control
+## Date key while a daily is in play, "" for a picture.
+var _daily: String = ""
+var _version_taps: int = 0
+var _perf: Label
+var _perf_t: float = 0.0
 
 
 func app_title() -> String:
@@ -70,6 +77,58 @@ func title_extras(_box: VBoxContainer) -> void:
 	pass
 
 
+## Runs once at start, before the first screen.
+func open_app() -> void:
+	pass
+
+
+## The screen a launch opens on.
+func first_screen() -> void:
+	show_title()
+
+
+## Art at the top of the title screen.
+func title_hero() -> Control:
+	var logo: LoopLogo = LoopLogo.new()
+	logo.custom_minimum_size = Vector2(0, 300)
+	logo.still = reduce_motion()
+	return logo
+
+
+## Cards under the Play button, such as today's daily and goals.
+func home_cards(_box: VBoxContainer) -> void:
+	pass
+
+
+## More title buttons: [[label, callable], ...].
+func extra_screens() -> Array:
+	return []
+
+
+## Picture or icon for a gallery frame.
+func gallery_picture(level_index: int, reveal: int) -> Control:
+	return level_preview(level_index, reveal)
+
+
+## Game control for a daily date key, with the same finished signal as make_game.
+func make_daily(_key: String) -> Control:
+	return Control.new()
+
+
+func daily_title(key: String) -> String:
+	return "Daily · %s" % key
+
+
+## Called as a game ends, before stars are saved. Returns a report for result_extras.
+func record_finish(_won: bool, _stars: int, _text: String) -> Dictionary:
+	return {}
+
+
+## Adds lines to the results sheet.
+func result_extras(_box: VBoxContainer, _won: bool, _report: Dictionary) -> void:
+	pass
+
+
 func _ready() -> void:
 	theme = Ui.theme(accent())
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -84,7 +143,36 @@ func _ready() -> void:
 		_root.add_theme_constant_override("margin_" + side, Ui.PAD)
 	_root.add_theme_constant_override("margin_top", TOP_SAFE)
 	add_child(_root)
-	show_title()
+	open_app()
+	first_screen()
+	_sync_perf_overlay()
+
+
+## Debug builds only: fps, draw calls and primitives in the corner.
+func _sync_perf_overlay() -> void:
+	var on: bool = OS.is_debug_build() and Save.flag("perf_overlay", false)
+	if on and _perf == null:
+		_perf = Ui.label("", Ui.FONT_TINY, Ui.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		_perf.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		_perf.position = Vector2(-420, 8)
+		_perf.size = Vector2(400, 120)
+		_perf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_perf.add_theme_color_override("font_outline_color", Color.BLACK)
+		_perf.add_theme_constant_override("outline_size", 6)
+		add_child(_perf)
+	elif not on and _perf != null:
+		_perf.queue_free()
+		_perf = null
+
+
+func _process(delta: float) -> void:
+	if _perf == null:
+		return
+	_perf_t -= delta
+	if _perf_t > 0.0:
+		return
+	_perf_t = 0.5
+	_perf.text = "%d fps\n%d draws\n%d prims" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))]
 
 
 func _notification(what: int) -> void:
@@ -124,7 +212,7 @@ func go_back() -> void:
 	match _screen:
 		"game":
 			_leave_game()
-		"levels", "settings", "gallery":
+		"levels", "settings", "gallery", "looks", "stats":
 			show_title()
 		_:
 			_ask_quit()
@@ -135,10 +223,7 @@ func show_title() -> void:
 	var box: VBoxContainer = Ui.vbox(Ui.GAP)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(Ui.spacer())
-	var logo: LoopLogo = LoopLogo.new()
-	logo.custom_minimum_size = Vector2(0, 300)
-	logo.still = reduce_motion()
-	box.add_child(logo)
+	box.add_child(title_hero())
 	box.add_child(Ui.label(app_title(), Ui.FONT_HUGE, accent()))
 	box.add_child(Ui.label(tagline(), Ui.FONT_SMALL, Ui.MUTED))
 	title_extras(box)
@@ -156,16 +241,26 @@ func show_title() -> void:
 	var play_text: String = "Play" if fresh or level_count() == 0 else "Continue: %s" % level_name(cur)
 	var play: Button = Ui.button(play_text, func() -> void: start_game(cur))
 	box.add_child(play)
+	home_cards(box)
 	if level_count() > 0:
-		var row: HBoxContainer = Ui.hbox(Ui.GAP)
-		for item: Array in [["Levels", show_levels], ["Gallery", show_gallery]]:
-			var b: Button = Ui.quiet(Ui.button(item[0], item[1]))
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(b)
-		box.add_child(row)
+		var items: Array = [["Levels", show_levels], ["Gallery", show_gallery]]
+		items.append_array(extra_screens())
+		for k: int in range(0, items.size(), 2):
+			var row: HBoxContainer = Ui.hbox(Ui.GAP)
+			for item: Array in items.slice(k, k + 2):
+				var b: Button = Ui.quiet(Ui.button(item[0], item[1]))
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				row.add_child(b)
+			box.add_child(row)
 	box.add_child(Ui.quiet(Ui.button("Settings", show_settings)))
 	box.add_child(Ui.spacer())
-	_root.add_child(box)
+	# Scrolls when the home cards make the screen taller than the phone.
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	_root.add_child(scroll)
 	play.grab_focus.call_deferred()
 
 
@@ -271,7 +366,7 @@ func show_gallery() -> void:
 		var frame: PanelContainer = Ui.panel(Ui.PANEL)
 		frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var inner: VBoxContainer = Ui.vbox(Ui.GAP_S)
-		var pic: Control = level_preview(i, 2 if stars > 0 else 1)
+		var pic: Control = gallery_picture(i, 2 if stars > 0 else 1)
 		pic.custom_minimum_size = Vector2(0, CARD_PICTURE)
 		inner.add_child(pic)
 		inner.add_child(Ui.label(level_name(i) if stars > 0 else "?", Ui.FONT_TINY, Ui.TEXT if stars > 0 else Ui.MUTED))
@@ -301,6 +396,8 @@ func show_settings() -> void:
 	list.add_child(_toggle("Colour symbols on tiles", "symbols", false))
 	list.add_child(_toggle("Aim lines", "aim", true))
 	list.add_child(_toggle("Fast belt", "fast", false))
+	list.add_child(_cycle("Graphics", "graphics", GRAPHICS, "auto"))
+	list.add_child(_cycle("Shake", "shake", SHAKE, "full"))
 	var tips: Button = Ui.quiet(Ui.button("Replay tips", func() -> void: pass))
 	tips.pressed.connect(func() -> void:
 		Save.reset_tips()
@@ -320,7 +417,18 @@ func show_settings() -> void:
 	list.add_child(reset)
 	list.add_child(Ui.label("Font: Fredoka, SIL Open Font License 1.1", Ui.FONT_TINY, Ui.MUTED))
 	var version: String = str(ProjectSettings.get_setting("application/config/version", ""))
-	list.add_child(Ui.label("%s %s" % [app_title(), version], Ui.FONT_TINY, Ui.MUTED))
+	var ver: Label = Ui.label("%s %s" % [app_title(), version], Ui.FONT_TINY, Ui.MUTED)
+	if OS.is_debug_build():
+		# Debug builds: tap the version five times for the frame overlay.
+		ver.mouse_filter = Control.MOUSE_FILTER_STOP
+		ver.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+				_version_taps += 1
+				if _version_taps >= 5:
+					_version_taps = 0
+					Save.set_value("perf_overlay", not Save.flag("perf_overlay", false))
+					_sync_perf_overlay())
+	list.add_child(ver)
 	scroll.add_child(list)
 	box.add_child(scroll)
 	_root.add_child(box)
@@ -345,6 +453,7 @@ func show_help() -> void:
 func start_game(level: int) -> void:
 	_set_screen("game")
 	_level = level
+	_daily = ""
 	if level_count() > 0:
 		Save.bump("plays", level)
 	var box: VBoxContainer = Ui.vbox(Ui.GAP_M)
@@ -363,7 +472,30 @@ func start_game(level: int) -> void:
 	_root.add_child(box)
 
 
+## Plays the daily picture of a date key ("" for today). A replay of a finished day is practice.
+func start_daily(key: String) -> void:
+	_set_screen("game")
+	_daily = key
+	_level = -1
+	var box: VBoxContainer = Ui.vbox(Ui.GAP_M)
+	var bar: HBoxContainer = _top_bar(daily_title(key), show_title)
+	var pad: Node = bar.get_child(2)
+	bar.remove_child(pad)
+	pad.queue_free()
+	bar.add_child(Ui.icon_button("help", "How to play", show_help))
+	box.add_child(bar)
+	_game = make_daily(key)
+	_game.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_game.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_game.connect("finished", _on_finished)
+	box.add_child(_game)
+	_root.add_child(box)
+
+
 func _leave_game() -> void:
+	if _daily != "":
+		show_title()
+		return
 	if level_count() > 0:
 		show_levels()
 	else:
@@ -371,11 +503,13 @@ func _leave_game() -> void:
 
 
 func _on_finished(won: bool, stars: int, text: String) -> void:
-	if won and level_count() > 0:
+	var report: Dictionary = record_finish(won, stars, text)
+	var daily: bool = _daily != ""
+	if won and level_count() > 0 and not daily:
 		Save.set_stars(_level, stars)
 		Save.bump("clears", _level)
 	Sfx.play("win" if won else "lose")
-	Sfx.buzz(60 if won else 80)
+	Sfx.haptic("success" if won else "thud")
 	var box: VBoxContainer = Ui.vbox(Ui.GAP)
 	box.add_child(Ui.label(win_title() if won else lose_title(), Ui.FONT_BIG, Ui.GOOD if won else Ui.BAD))
 	if won and stars > 0:
@@ -389,9 +523,27 @@ func _on_finished(won: bool, stars: int, text: String) -> void:
 		box.add_child(Ui.label(star_rules(), Ui.FONT_TINY, Ui.MUTED))
 	if not won and lose_tip() != "":
 		box.add_child(Ui.label(lose_tip(), Ui.FONT_SMALL, Ui.MUTED))
-	var has_next: bool = won and level_count() > 0 and _level + 1 < level_count() and is_open(_level + 1)
+	result_extras(box, won, report)
+	var has_next: bool = won and level_count() > 0 and _level + 1 < level_count() and is_open(_level + 1) and not daily
 	var focus: Button
-	var retry: Button = Ui.button("Play again" if level_count() == 0 else "Retry", func() -> void: start_game(_level))
+	var key: String = _daily
+	if daily:
+		focus = Ui.button("Home", func() -> void:
+			_close_overlay()
+			show_title())
+		box.add_child(focus)
+		box.add_child(Ui.quiet(Ui.button("Practice again", func() -> void: start_daily(key))))
+		if str(report.get("share", "")) != "":
+			var copy: Button = Ui.quiet(Ui.button("Copy result", func() -> void: pass))
+			var daily_text: String = str(report["share"])
+			copy.pressed.connect(func() -> void:
+				DisplayServer.clipboard_set(daily_text)
+				copy.text = "Copied")
+			box.add_child(copy)
+		_show_sheet(box).set_meta("results", true)
+		focus.grab_focus.call_deferred()
+		return
+	var retry: Button = Ui.button("Play again" if level_count() == 0 else "Replay", func() -> void: start_game(_level))
 	var menu: Button = Ui.quiet(Ui.button("Levels", func() -> void:
 		_close_overlay()
 		_leave_game()))
@@ -425,8 +577,8 @@ func _fill_stars(row: StarRow, stars: int) -> void:
 		var n: int = k + 1
 		tw.tween_callback(func() -> void:
 			row.filled = n
-			Sfx.play("star", 1.0 + 0.2 * k)
-			Sfx.buzz(20))
+			Sfx.play("star", Sfx.semitone(k * 2))
+			Sfx.haptic("tick"))
 		if not reduce_motion():
 			tw.tween_property(row, "scale", Vector2(1.12, 1.12), 0.08)
 			tw.tween_property(row, "scale", Vector2.ONE, 0.12)
@@ -479,6 +631,8 @@ func _close_overlay() -> void:
 
 func _set_screen(name: String) -> void:
 	_close_overlay()
+	# Menus and sheets run at 30 fps to save battery; the play screen gets 60.
+	Engine.max_fps = 60 if name == "game" else 30
 	_screen = name
 	_game = null
 	Ui.clear(_root)
@@ -518,6 +672,32 @@ func _toggle(text: String, key: String, fallback: bool) -> Button:
 	refresh.call()
 	b.toggled.connect(func(_on: bool) -> void:
 		Save.set_value(key, not Save.flag(key, fallback))
+		refresh.call()
+		Sfx.play("tap"))
+	return b
+
+
+## Settings row that steps through fixed choices: [[value, label], ...].
+func _cycle(text: String, key: String, options: Array, fallback: String) -> Button:
+	var b: Button = Ui.quiet(Button.new())
+	b.custom_minimum_size = Vector2(0, Ui.BUTTON_H)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var refresh: Callable = func() -> void:
+		var cur: String = str(Save.get_value(key, fallback))
+		var label: String = str(options[0][1])
+		for o: Array in options:
+			if str(o[0]) == cur:
+				label = str(o[1])
+		b.text = "%s:  %s" % [text, label]
+		b.accessibility_name = b.text
+	refresh.call()
+	b.pressed.connect(func() -> void:
+		var cur: String = str(Save.get_value(key, fallback))
+		var i: int = 0
+		for k: int in options.size():
+			if str(options[k][0]) == cur:
+				i = k
+		Save.set_value(key, str(options[(i + 1) % options.size()][0]))
 		refresh.call()
 		Sfx.play("tap"))
 	return b

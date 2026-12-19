@@ -1,7 +1,7 @@
-class_name HueBoardView
-extends Control
-## Draws the canvas, the belt with its riding rollers, aim lines and effects.
-## Reads HueGame state; HueView owns the game and the step clock.
+class_name HueStage2D
+extends HueStage
+## Flat board: the canvas, the belt with its riding rollers, aim lines and effects.
+## Used for the Simple board setting and as the fallback on weak phones.
 
 const RING_PAD_CELLS: float = 1.35
 const WIPE_TIME: float = 0.28
@@ -9,14 +9,6 @@ const PIN_TIME: float = 0.35
 const STAMP_TIME: float = 1.2
 const MAX_PARTICLES: int = 120
 
-var game: HueGame
-var colors: PackedColorArray
-var pin_color: Color
-## Fraction of the current belt step, 0..1, set by HueView each frame.
-var frac: float = 0.0
-var symbols_on_tiles: bool = false
-var aim_lines: bool = true
-var reduce_motion: bool = false
 var stamp_text: String = ""
 
 var _cell: float = 40.0
@@ -47,8 +39,21 @@ func _layout() -> void:
 	queue_redraw()
 
 
+func cell_rect(c: Vector2i) -> Rect2:
+	return Rect2(_origin + Vector2(c) * _cell, Vector2(_cell, _cell))
+
+
 func cell_center(c: Vector2i) -> Vector2:
 	return _origin + (Vector2(c) + Vector2(0.5, 0.5)) * _cell
+
+
+func is_busy() -> bool:
+	return not (_wipes.is_empty() and _pins.is_empty() and _parts.is_empty()) or _stamp > 0.0
+
+
+func reset_game(g: HueGame) -> void:
+	game = g
+	_layout()
 
 
 func stop_point(stop: int) -> Vector2:

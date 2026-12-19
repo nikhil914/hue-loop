@@ -6,6 +6,8 @@ Offline, no ads, no data collection. Android only, portrait. Package `com.redbri
 
 ## Download
 
+Version in code: 1.2.0 (3D board and daily play).
+
 Version 1.0.0: [hue-loop-1.0.0.apk](https://github.com/nikhil914/rolling-towers/releases/download/apps-v1.0.0/hue-loop-1.0.0.apk), released from the rolling-towers repository before the game moved here. Later versions are on this repository's [releases page](https://github.com/nikhil914/hue-loop/releases).
 
 ## Development
@@ -16,6 +18,8 @@ Godot 4.6.3 stable, GDScript with static typing, Compatibility renderer, GUT 9.6
 tools/test.sh               # GUT suite plus a 600-frame headless boot; fails on any error or warning
 tools/build_apk.sh          # unsigned release APK in build/
 tools/shot.sh out.png 1     # screenshot of level 1 under xvfb
+tools/screens.sh out_dir/   # fixed set of screenshots (play, results, home, sheets) under xvfb
+tools/perf.sh               # draw calls and primitives for three play states, OpenGL 3 under xvfb
 godot --headless --path . -s res://tools/make_levels.gd   # regenerate the balance data in data/
 ```
 
