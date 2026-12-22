@@ -20,6 +20,7 @@ tools/build_apk.sh          # unsigned release APK in build/
 tools/shot.sh out.png 1     # screenshot of level 1 under xvfb
 tools/screens.sh out_dir/   # fixed set of screenshots (play, results, home, sheets) under xvfb
 tools/build_release.sh      # signed Google Play bundle (.aab); PLAY_BUILD=check only tests the export
+tools/check_aab.sh x.aab    # signature, package, version, SDK, permissions, 16 KB alignment
 tools/store.sh out_dir/     # store screenshots, 1080x1920
 tools/perf.sh               # draw calls and primitives for three play states, OpenGL 3 under xvfb
 godot --headless --path . -s res://tools/make_levels.gd   # regenerate the balance data in data/

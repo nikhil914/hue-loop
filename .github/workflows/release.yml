@@ -34,6 +34,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check tag
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
+          if [ "$TAG" != "v$version" ]; then
+            echo "Tag $TAG does not match config/version $version in project.godot"
+            exit 1
+          fi
+
       - name: Cache Godot and export templates
         id: godot-cache
         uses: actions/cache@v4
@@ -153,6 +161,7 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEY_ALIAS"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASSWORD"
           GODOT=~/godot/godot tools/build_release.sh "out/hue-loop-${TAG#v}.aab"
+          tools/check_aab.sh "out/hue-loop-${TAG#v}.aab"
 
       - name: Publish
         env:
