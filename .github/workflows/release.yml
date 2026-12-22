@@ -30,7 +30,7 @@ jobs:
   apk:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -129,6 +129,31 @@ jobs:
           rm out/aligned.apk
           if [ "$BUILD" = release ]; then rm -f "$ks"; fi
 
+      # The key and its keystore must share one password: Godot takes only one.
+      - name: Build Play bundle
+        if: env.BUILD == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          # Godot's Gradle build needs JDK 17. The editor settings saved by the APK
+          # export point at the runner's default JDK, which is newer.
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          settings=~/.config/godot/editor_settings-4.6.tres
+          if [ -f "$settings" ]; then
+            sed -i "s#^export/android/java_sdk_path = .*#export/android/java_sdk_path = \"$JAVA_HOME\"#" "$settings"
+          fi
+          mkdir -p ~/Android
+          ln -sfn "$ANDROID_HOME" ~/Android/Sdk
+          ks="$RUNNER_TEMP/upload.keystore"
+          trap 'rm -f "$ks"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$ks"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$ks"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEY_ALIAS"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASSWORD"
+          GODOT=~/godot/godot tools/build_release.sh "out/hue-loop-${TAG#v}.aab"
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -151,4 +176,6 @@ jobs:
             fi
             gh release create "$TAG" --target "$GITHUB_SHA" --title "$title" "$@"
           fi
-          gh release upload "$TAG" out/*.apk --clobber
+          files=(out/*.apk)
+          if [ "$BUILD" = release ]; then files+=(out/*.aab); fi
+          gh release upload "$TAG" "${files[@]}" --clobber
