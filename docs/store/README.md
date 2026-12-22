@@ -14,10 +14,11 @@ The checklist for putting Hue Loop on Google Play. Everything to paste or upload
 
 ## 1. Build the bundle
 
-- [ ] GitHub Actions must be able to run in this repository. The run on 19 December 2026 was refused: "recent account payments have failed or your spending limit needs to be increased". Fix it under [Billing](https://github.com/settings/billing), or make the repository public, where Actions is free.
+- [ ] Make the repository public under [Settings](https://github.com/nikhil914/hue-loop/settings) > Danger Zone, so GitHub Actions is free. While it was private, the run on 19 December 2026 was refused: "recent account payments have failed or your spending limit needs to be increased".
 - [ ] Add the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` ([Actions secrets](https://github.com/nikhil914/hue-loop/settings/secrets/actions)). The key must use the same password as its keystore, because the bundle build takes only one.
 - [ ] Back up the keystore file and its password somewhere outside GitHub. Secrets can't be read back.
-- [ ] Actions > **Release** > **Run workflow** on `main`, tag `v1.2.0`, build **release** (the default is debug). The release then holds a signed `.apk` and the `.aab`. If there is only a `-debug.apk`, the secrets are missing.
+- [ ] Merge the Play release branch into `main`. Merging alone publishes nothing.
+- [ ] Actions > **Release** > **Run workflow** on `main`, tag `v1.2.0`, build **release** (the default is debug). The release then holds a signed `.apk` and the `.aab`. If there is only a `-debug.apk`, the secrets are missing. The run fails if the tag and `config/version` differ, or if `tools/check_aab.sh` finds a wrong signature, package, version, SDK, permission or library alignment.
 - [ ] Install the `.apk` on a phone and play one picture, the daily picture, Settings > Privacy policy and the back button.
 
 ## 2. Set up the app in Play Console
@@ -60,6 +61,8 @@ export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=<keystore password>
 GODOT=~/godot/godot tools/build_release.sh      # tests, then build/hue-loop.aab
 ```
 
+`tools/check_aab.sh build/hue-loop.aab` checks the finished bundle.
+
 `PLAY_BUILD=check tools/build_release.sh` tests the export with a throwaway key and deletes the result.
 
 ## Play rules, checked 22 December 2026
@@ -68,7 +71,10 @@ GODOT=~/godot/godot tools/build_release.sh      # tests, then build/hue-loop.aab
 | --- | --- | --- |
 | New apps target Android 16 (API 36) since 31 August 2026 | the Play preset targets 36 | [Target API level](https://support.google.com/googleplay/android-developer/answer/11926878) |
 | Native code supports 16 KB memory pages | the 64-bit libraries in the Godot 4.6.3 release template are aligned to 16 KB | [Page sizes](https://developer.android.com/guide/practices/page-sizes) |
+| Name up to 30 characters, with no ranking, price or promotion claims | 27 characters | [Metadata policy](https://support.google.com/googleplay/android-developer/answer/9898842) |
 | Privacy policy in Play Console and inside the app | Settings > Privacy policy | [User data policy](https://support.google.com/googleplay/android-developer/answer/10144311) |
 | Data safety form, even when nothing is collected | answers ready | [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469) |
-| Icon 512 x 512, feature graphic 1024 x 500, 2 to 8 screenshots | done | [Preview assets](https://support.google.com/googleplay/android-developer/answer/9866151) |
+| Financial features and health forms, for every app | answers ready | [Financial](https://support.google.com/googleplay/android-developer/answer/13849271), [health](https://support.google.com/googleplay/android-developer/answer/14738291) |
+| Icon 512 x 512, 32-bit PNG, full square, no shadow | done | [Icon design](https://developer.android.com/google-play/resources/icon-design-specifications) |
+| Feature graphic 1024 x 500 and 2 to 8 screenshots, no alpha | done | [Preview assets](https://support.google.com/googleplay/android-developer/answer/9866151) |
 | 12 testers for 14 days on newer personal accounts | step 3 | [Testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465) |

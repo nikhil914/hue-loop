@@ -31,9 +31,16 @@ The questionnaire works out the rating. The lowest one, such as PEGI 3 or ESRB E
 
 Suggested age groups: **13-15, 16-17 and 18 and over**.
 
-This one is your call. The game suits all ages, but adding any group under 13 brings in the Families policy and its extra review. The pictures (a heart, a cat, a rocket) and bright colors could be read as aimed at children. There are no characters, and the store text never speaks to children.
+This one is your call, because the art could be read either way.
 
-If the form asks whether the listing could unintentionally appeal to children, "Yes" is the cautious answer.
+- Could look aimed at children: bright toy-like tiles and simple pictures such as a cat face, a fish, a rocket, a mushroom and a sun (`data/levels.tres`). The cat is on screenshot 1 and on the feature graphic.
+- Points to teens and adults: the game is about planning an order, with a limited tray and blocked lines of sight. The screens are dark, there are no characters, voices or story, and neither the game nor the store text speaks to children.
+
+Google can reject a 13+ app when its listing has marketing that appeals to children, and names youthful animation and young characters as examples ([source](https://support.google.com/googleplay/android-developer/answer/9867159)). If that happens, first take the cat off the listing: redraw the feature graphic from another picture with `python3 tools/draw_feature.py docs/store/graphics/screenshot-3-play-cup.png`, and move screenshot 1 to the end.
+
+If the form asks whether the listing could unintentionally appeal to children, "Yes" is the cautious answer because of the pictures. "No" can be argued from the second point.
+
+Adding any group under 13 brings in the Families policy. The game has no ads, tracking or data collection, but the extra review isn't worth taking on for a first release.
 
 ## Data safety
 
@@ -41,7 +48,7 @@ If the form asks whether the listing could unintentionally appeal to children, "
 
 Basis:
 
-- The export presets ask for one permission, `VIBRATE`. There is no internet permission.
+- `export_presets.cfg` asks for one permission, `VIBRATE`. There is no internet permission.
 - Progress and settings are written only to `user://save.json` in the app's own storage (`kit/save.gd`). Android backup is off.
 - The daily picture and the streak read the phone's date on the device and send nothing.
 - Settings > Privacy policy opens the page in the phone's browser. The game passes no data along.
@@ -50,8 +57,20 @@ The form must be filled in even though nothing is collected.
 
 ## Advertising ID
 
-**No.** There is no ad or analytics SDK and no `AD_ID` permission.
+**No.** There is no ad or analytics SDK and no `AD_ID` permission. `tools/check_aab.sh` fails if the bundle asks for anything but vibration.
 
-## Government apps, financial features, health, news
+## Government apps
 
-**No** to all of them.
+**No.** An independent game.
+
+## Financial features
+
+**My app doesn't provide any financial features.** Every app has to [fill this in](https://support.google.com/googleplay/android-developer/answer/13849271). Stars and look points are scores with no cash value.
+
+## Health
+
+**My app doesn't provide any health features.** Every app has to [fill this in](https://support.google.com/googleplay/android-developer/answer/14738291) too.
+
+## News
+
+**No**, this is not a news app.

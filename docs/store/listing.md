@@ -28,10 +28,10 @@ HOW IT PLAYS
 
 WHAT'S INSIDE
 - 12 pictures to clean, from a simple heart to a crowded 12 by 12 board.
-- A new daily picture every day, the same for everyone, and the last week's pictures for practice.
-- A forgiving streak: freezes cover the days you miss.
+- A daily puzzle: one of the pictures, turned or mirrored and dealt new rollers, the same for everyone that day. The last 7 days stay open for practice.
+- A forgiving streak: up to two freezes cover days you miss.
 - Three small goals each day.
-- Earned looks for the belt, rollers, tiles and backdrop.
+- 12 looks for the belt, rollers, tiles and backdrop. Four are yours from the start, eight are earned by playing.
 - 12 achievements, a gallery and a stats page.
 - Three stars to earn on every picture, and hints that never cost stars.
 
@@ -51,8 +51,8 @@ For the first release, in the release notes box of the test track and of product
 <en-US>
 First release on Google Play.
 - 12 pictures to wipe clean on a 3D board.
-- A new daily picture, a streak and three daily goals.
-- Earned looks, achievements and a gallery.
+- A daily puzzle, a streak and three daily goals.
+- Looks to earn, achievements and a gallery.
 - Works offline, no ads.
 </en-US>
 ```
@@ -61,7 +61,7 @@ First release on Google Play.
 
 - App or game: Game
 - Category: Puzzle
-- Tags (up to 5): Puzzle, Casual, Brain games, Logic puzzle, Color sort. Skip any the console doesn't offer.
+- Tags (up to 5): Puzzle, Logic puzzle, Brain teaser, Casual. Play has no "color sort", "brain games" or "offline" tag. The names come from a [published list of Play tags](https://www.apptweak.com/en/aso-blog/complete-list-of-available-google-play-store-tags), because the full list shows only in the console. Skip any you can't find there.
 
 ## Contact details
 
