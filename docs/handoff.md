@@ -9,13 +9,13 @@ Everything needed to pick up Hue Loop as its own project, without reading the re
 | Game | Hue Loop |
 | Type | Standalone Android app, portrait |
 | Package | `com.redbrickdev.hueloop` |
-| Version | 1.2.0 (version code 3) in code: 3D board and daily play. Latest release is 1.0.0 |
+| Version | 1.2.0 (version code 10200) in code: 3D board and daily play. Latest release is 1.0.0 |
 | Engine | Godot 4.6.3 stable, GDScript, Compatibility renderer |
 | Tests | GUT 9.6.1, kept in `addons/gut` |
 | Code | [nikhil914/hue-loop](https://github.com/nikhil914/hue-loop), split out of [`apps/hue_loop/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/hue_loop) in [nikhil914/rolling-towers](https://github.com/nikhil914/rolling-towers) with its history |
 | Latest release | [apps-v1.0.0](https://github.com/nikhil914/rolling-towers/releases/tag/apps-v1.0.0), APK: [hue-loop-1.0.0.apk](https://github.com/nikhil914/rolling-towers/releases/download/apps-v1.0.0/hue-loop-1.0.0.apk) |
 | All releases | New releases: https://github.com/nikhil914/hue-loop/releases. Version 1.0.0 stays on https://github.com/nikhil914/rolling-towers/releases |
-| Status | Released 2026-12-12 as a signed sideload APK. Not on Play yet. |
+| Status | Released 2026-12-12 as a signed sideload APK. Not on Play yet; the checklist and everything to upload is in [docs/store](store/README.md) |
 
 ## What the game is
 
@@ -46,13 +46,13 @@ All paths are relative to the repository root.
 | Path | What |
 |---|---|
 | `project.godot` | Project settings: 1080x1920 portrait, `canvas_items` stretch, `expand` aspect, autoloads `Save` and `Sfx` |
-| `export_presets.cfg` | One Android preset. Package `com.redbrickdev.hueloop`, arm64-v8a and armeabi-v7a, no Gradle build, app data backup off. Exports exclude `tests/*`, `tools/*`, `addons/*` |
+| `export_presets.cfg` | Two presets: `Android` (APK, no Gradle build) and `Android Play` (Gradle, `.aab`, target SDK 36). Package `com.redbrickdev.hueloop`, arm64-v8a and armeabi-v7a, app data backup off. Exports exclude `tests/*`, `tools/*`, `addons/*` |
 | `main.tscn`, `main.gd` | Entry scene. `main.gd` extends `Shell` (`kit/shell.gd`) and plugs in the title, levels and game view |
 | `rules/` | Game rules, no Node dependencies: `hue_board.gd` (HueBoard), `hue_game.gd` (HueGame), `hue_level.gd` (HueLevel), `hue_level_set.gd` (HueLevelSet), `hue_coach.gd` (plain-language status for the HUD, toasts and screen readers), `hue_hint.gd` (hint picker). Play around the rules (1.2.0): `hue_daily.gd` (daily picture from the date seed), `hue_streak.gd` (forgiving streak), `hue_goals.gd` (three daily goals), `hue_looks.gd` (earned looks and their colours), `hue_achievements.gd`, `hue_journal.gd` (records days and finished games into the save) |
 | `view/` | Thin views that draw rules state and forward input: `hue_view.gd` (game screen, owns the game and its clock), `hue_stage.gd` (board drawer interface), `hue_stage_3d.gd` (3D workbench in a SubViewport), `hue_stage_2d.gd` (flat board, the Simple board setting), `mesh_kit.gd` (meshes built in code), `hue_hero.gd` (3D title art), `hue_queue.gd`, `hue_roller_button.gd`, `hue_picture.gd`, `hue_art.gd`, `hue_help.gd`, `hue_help_diagram.gd` |
 | `data/` | Balance: `levels.tres` (HueLevelSet, written by `tools/make_levels.gd`) |
 | `tools/` | `make_levels.gd` regenerates the balance data. Run with `godot --headless --path . -s res://tools/make_levels.gd`. The tuning tables live at the top of that script. `test.sh`, `build_apk.sh` and `shot.sh` (+ `shot.gd`) run the tests, export the APK and take screenshots |
-| `tests/unit/` | GUT tests (88): `test_hue_board.gd` (9), `test_hue_game.gd` (11), `test_hue_coach.gd` (7), `test_hue_hint.gd` (5), `test_hue_view.gd` (5), `test_progress.gd` (6), `test_hue_stage.gd` (7), `test_hue_looks.gd` (4), `test_effects_clock.gd` (3), `test_quality_watch.gd` (6), `test_hue_daily.gd` (6, includes 400 days of dailies won by the hint picker), `test_hue_streak.gd` (7), `test_hue_goals.gd` (4), `test_hue_journal.gd` (8, includes loading a 1.1.0 save) |
+| `tests/unit/` | GUT tests (92): `test_release_setup.gd` (4, version codes, permissions, privacy link, licences), `test_hue_board.gd` (9), `test_hue_game.gd` (11), `test_hue_coach.gd` (7), `test_hue_hint.gd` (5), `test_hue_view.gd` (5), `test_progress.gd` (6), `test_hue_stage.gd` (7), `test_hue_looks.gd` (4), `test_effects_clock.gd` (3), `test_quality_watch.gd` (6), `test_hue_daily.gd` (6, includes 400 days of dailies won by the hint picker), `test_hue_streak.gd` (7), `test_hue_goals.gd` (4), `test_hue_journal.gd` (8, includes loading a 1.1.0 save) |
 | `kit/` | Shell shared with the other small games, first copied from [`apps/_kit/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/_kit) in rolling-towers and now kept here: `save.gd` (JSON save in `user://save.json`), `sfx.gd` (synthesised tones and haptics), `shell.gd` (title, level grid, settings, results, daily host, Android back), `effects_clock.gd` (hit stop and shake), `quality_watch.gd` (Auto graphics level), `ui.gd`, `star_row.gd`, `icon_button.gd`, `loop_logo.gd`, `progress.gd`, Fredoka font and its OFL licence |
 | `icon/` | `icon_192.png`, adaptive `foreground.png` and `background.png` (432x432) |
 
@@ -61,7 +61,7 @@ Also in this repository:
 | Path | What |
 |---|---|
 | `addons/gut/` | GUT 9.6.1 test framework (MIT, see `addons/gut/LICENSE.md`). Exports skip it |
-| `.github/workflows/release.yml` | Builds, signs and publishes the APK for a `v*` release tag |
+| `.github/workflows/release.yml` | Builds, signs and publishes the APK and the Play bundle for a `v*` release tag |
 | `docs/release-notes/` | Notes for each release tag, used as the release body |
 | `docs/ui-redesign-prompt.md`, `docs/screenshots/` | The 1.1.0 UI redesign brief and before and after screenshots |
 | `docs/3d-engagement.md`, `docs/screens/3d/` | The 1.2.0 3D and daily play pass: audit, plan, results, before and after screenshots |
@@ -81,7 +81,7 @@ tools/shot.sh out.png 1      # screenshot of level 1 under xvfb; taps are window
 
 Release (signed APK on GitHub):
 
-1. Bump `config/version` in `project.godot` and `version/code` in `export_presets.cfg`.
+1. Bump `config/version` in `project.godot` and `version/code` in both presets of `export_presets.cfg` (1.2.0 is 10200).
 2. Add notes at `docs/release-notes/vX.Y.Z.md`.
 3. Publish a GitHub release with tag `vX.Y.Z`, or run the **Release** workflow by hand with that tag ([Actions](https://github.com/nikhil914/hue-loop/actions/workflows/release.yml)). `build: release` signs with the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`; `build: debug` makes `com.redbrickdev.hueloop.debug` that installs next to the release app.
 4. Without the four secrets in this repository, a `release` build falls back to a debug APK.
@@ -118,7 +118,6 @@ Keep the package name and the signing key. Android only installs an update over 
 - More picture packs.
 - A level editor that writes the ASCII picture format.
 - Art pass for rollers and the belt (currently `_draw()` shapes).
-- Play Store listing, screenshots, privacy policy page and data safety form (none exist yet for this app).
 
 ## Starter brief for a new project
 

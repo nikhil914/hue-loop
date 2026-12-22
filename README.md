@@ -19,6 +19,8 @@ tools/test.sh               # GUT suite plus a 600-frame headless boot; fails on
 tools/build_apk.sh          # unsigned release APK in build/
 tools/shot.sh out.png 1     # screenshot of level 1 under xvfb
 tools/screens.sh out_dir/   # fixed set of screenshots (play, results, home, sheets) under xvfb
+tools/build_release.sh      # signed Google Play bundle (.aab); PLAY_BUILD=check only tests the export
+tools/store.sh out_dir/     # store screenshots, 1080x1920
 tools/perf.sh               # draw calls and primitives for three play states, OpenGL 3 under xvfb
 godot --headless --path . -s res://tools/make_levels.gd   # regenerate the balance data in data/
 ```
@@ -36,11 +38,13 @@ godot --headless --path . -s res://tools/make_levels.gd   # regenerate the balan
 
 ## Release
 
-1. Bump `config/version` in `project.godot` and `version/code` in `export_presets.cfg`.
+1. Bump `config/version` in `project.godot` and `version/code` in both presets of `export_presets.cfg` (1.2.0 is 10200).
 2. Add `docs/release-notes/vX.Y.Z.md`.
 3. Publish a GitHub release tagged `vX.Y.Z`, or run the **Release** workflow by hand with that tag.
 
-The workflow signs with the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`. Use the same key as the 1.0.0 release so installed copies update. Without the secrets it builds a debug APK instead.
+The workflow signs with the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`. Use the same key as the 1.0.0 release so installed copies update. Without the secrets it builds a debug APK instead. A release build also makes the Google Play bundle (`.aab`).
+
+Google Play: the checklist, store text, graphics and form answers are in [docs/store](docs/store/README.md). Privacy policy: https://nikhil914.github.io/hue-loop/privacy/
 
 The full handoff report, with the rules as built and the project rules, is in [docs/handoff.md](docs/handoff.md).
 
