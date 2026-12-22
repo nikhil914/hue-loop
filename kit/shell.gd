@@ -7,6 +7,7 @@ const TOP_SAFE: int = 90
 const LEVEL_COLUMNS: int = 3
 const CARD_PICTURE: int = 190
 const SHAKE: Array = [["full", "Full"], ["low", "Low"], ["off", "Off"]]
+const PRIVACY_URL: String = "https://nikhil914.github.io/hue-loop/privacy/"
 const GRAPHICS: Array = [["auto", "Auto"], ["high", "High"], ["balanced", "Balanced"], ["saver", "Saver"], ["simple", "Simple board"]]
 
 var _root: MarginContainer
@@ -415,7 +416,12 @@ func show_settings() -> void:
 			reset.text = "Tap again to erase all stars"
 			reset.add_theme_color_override("font_color", Ui.BAD))
 	list.add_child(reset)
-	list.add_child(Ui.label("Font: Fredoka, SIL Open Font License 1.1", Ui.FONT_TINY, Ui.MUTED))
+	var about: HBoxContainer = Ui.hbox(Ui.GAP_M)
+	for item: Array in [["Privacy policy", func() -> void: OS.shell_open(PRIVACY_URL)], ["Licences", show_licences]]:
+		var b: Button = Ui.quiet(Ui.button(item[0], item[1]))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		about.add_child(b)
+	list.add_child(about)
 	var version: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var ver: Label = Ui.label("%s %s" % [app_title(), version], Ui.FONT_TINY, Ui.MUTED)
 	if OS.is_debug_build():
@@ -432,6 +438,38 @@ func show_settings() -> void:
 	scroll.add_child(list)
 	box.add_child(scroll)
 	_root.add_child(box)
+
+
+## Notices for the engine, its libraries and the font, which their licences ask to ship with the app.
+static func licence_text() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	out.append("Made with Godot Engine\n\n" + Engine.get_license_text().strip_edges())
+	out.append("Font: Fredoka\n\n" + FileAccess.get_file_as_string("res://kit/Fredoka-OFL.txt").strip_edges())
+	var parts: PackedStringArray = PackedStringArray()
+	for item: Dictionary in Engine.get_copyright_info():
+		for part: Dictionary in item["parts"]:
+			parts.append("%s: %s (%s)" % [item["name"], ", ".join(PackedStringArray(part["copyright"])), part["license"]])
+	out.append("Libraries in Godot Engine\n\n" + "\n".join(parts))
+	var texts: Dictionary = Engine.get_license_info()
+	for key: String in texts:
+		out.append("%s\n\n%s" % [key, str(texts[key]).strip_edges()])
+	return "\n\n\n".join(out)
+
+
+func show_licences() -> void:
+	var box: VBoxContainer = Ui.vbox(Ui.GAP)
+	box.add_child(Ui.label("Licences", Ui.FONT_BIG, accent()))
+	var text: RichTextLabel = RichTextLabel.new()
+	text.threaded = true
+	text.custom_minimum_size = Vector2(0, minf(size.y * 0.6, 1150.0))
+	text.add_theme_font_size_override("normal_font_size", Ui.FONT_TINY)
+	text.add_theme_color_override("default_color", Ui.MUTED)
+	text.text = licence_text()
+	box.add_child(text)
+	var close: Button = Ui.button("Close", _close_overlay)
+	box.add_child(close)
+	_show_sheet(box)
+	close.grab_focus.call_deferred()
 
 
 func show_help() -> void:
