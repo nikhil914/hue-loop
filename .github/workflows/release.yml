@@ -75,6 +75,15 @@ jobs:
             echo "BUILD=debug" >> "$GITHUB_ENV"
           fi
 
+      - name: Check the release key
+        if: env.BUILD == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: tools/check_key.sh
+
       - name: Cache debug keystore
         if: env.BUILD == 'debug'
         uses: actions/cache@v4

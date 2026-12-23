@@ -14,7 +14,7 @@ The checklist for putting Hue Loop on Google Play. Everything to paste or upload
 
 ## 1. Build the bundle
 
-- [ ] Make the repository public under [Settings](https://github.com/nikhil914/hue-loop/settings) > Danger Zone, so GitHub Actions is free. While it was private, the run on 19 December 2026 was refused: "recent account payments have failed or your spending limit needs to be increased".
+- [x] Repository is public, so GitHub Actions is free. The Play bundle check workflow builds a test bundle on pull requests that touch the build setup.
 - [ ] Add the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` ([Actions secrets](https://github.com/nikhil914/hue-loop/settings/secrets/actions)). The key must use the same password as its keystore, because the bundle build takes only one.
 - [ ] Back up the keystore file and its password somewhere outside GitHub. Secrets can't be read back.
 - [ ] Merge the Play release branch into `main`. Merging alone publishes nothing.
