@@ -13,7 +13,7 @@
 #   GODOT_ANDROID_KEYSTORE_RELEASE_USER      key alias
 #   GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD  keystore password (the key must use the same one)
 # Without them the script stops. PLAY_BUILD=check runs the same release export
-# signed with a throwaway key, checks the signature, then deletes the bundle and
+# signed with a throwaway key, runs tools/check_aab.sh, then deletes the bundle and
 # the key, so nothing that could become the Play upload key is left behind.
 #
 # The version name is config/version in project.godot and the version code is
@@ -106,6 +106,7 @@ if ! jarsigner -verify "$out" > /dev/null; then
 fi
 keytool -printcert -jarfile "$out" | sed -n '1,3p'
 if [ "$mode" = check ]; then
+  ALLOW_TEST_KEY=1 tools/check_aab.sh "$out"
   echo "Export check passed, bundle and throwaway key deleted."
 else
   echo "$out"

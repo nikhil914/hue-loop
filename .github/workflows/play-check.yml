@@ -1,0 +1,70 @@
+name: Play bundle check
+
+# Builds the Play bundle with a throwaway key when a pull request touches the build setup.
+# Nothing is kept or published. It also reports which signing secrets are set, never their values.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/play-check.yml"
+      - ".github/workflows/release.yml"
+      - "export_presets.cfg"
+      - "tools/build_release.sh"
+      - "tools/check_aab.sh"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.6.3
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Signing secrets set
+        env:
+          HAS_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+          HAS_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD != '' }}
+          HAS_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS != '' }}
+          HAS_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD != '' }}
+        run: |
+          echo "::notice::RELEASE_KEYSTORE_BASE64=$HAS_KEYSTORE RELEASE_KEYSTORE_PASSWORD=$HAS_KEYSTORE_PASSWORD RELEASE_KEY_ALIAS=$HAS_KEY_ALIAS RELEASE_KEY_PASSWORD=$HAS_KEY_PASSWORD"
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-${{ env.GODOT_VERSION }}-android
+
+      - name: Download Godot and Android templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          mkdir -p ~/godot
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          curl -fsSL -o /tmp/tpl.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/tpl.tpz 'templates/android_*' 'templates/version.txt' -d /tmp/tpl
+          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$dest"
+          mv /tmp/tpl/templates/* "$dest/"
+
+      - name: Build and check the bundle
+        run: |
+          # Godot's Gradle build needs JDK 17, and it looks for the SDK in ~/Android/Sdk.
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          mkdir -p ~/Android
+          ln -sfn "$ANDROID_HOME" ~/Android/Sdk
+          PLAY_BUILD=check GODOT=~/godot/godot tools/build_release.sh

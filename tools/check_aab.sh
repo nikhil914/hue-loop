@@ -2,6 +2,7 @@
 # Checks a Google Play bundle before upload: signature, package, version, SDK, permissions
 # and 16 KB alignment. Fails on the first thing that Play or the store answers would not accept.
 # Usage: tools/check_aab.sh <file.aab>
+# ALLOW_TEST_KEY=1 accepts a throwaway key, for tools/build_release.sh in check mode.
 # Needs java, python3 and bundletool. Set BUNDLETOOL to its jar, or it is downloaded.
 set -euo pipefail
 aab=$(realpath "$1")
@@ -20,7 +21,7 @@ value() { dump manifest --xpath "$1" | tr -d '\r'; }
 signed=$(LC_ALL=C jarsigner -verify "$aab")
 grep -q "jar verified" <<< "$signed" || fail "not signed"
 cert=$(LC_ALL=C keytool -printcert -jarfile "$aab")
-if grep -qE "CN=(Android Debug|Export check)" <<< "$cert"; then fail "signed with a test key"; fi
+if [ "${ALLOW_TEST_KEY:-}" != 1 ] && grep -qE "CN=(Android Debug|Export check)" <<< "$cert"; then fail "signed with a test key"; fi
 echo "ok: signed, $(grep -m1 'SHA256:' <<< "$cert" | xargs)"
 
 version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
@@ -56,4 +57,4 @@ for name in z.namelist():
 print("ok: 64-bit libraries aligned to 16 KB" if not bad else "")
 sys.exit(bad)
 PY
-echo "$aab is ready to upload"
+if [ "${ALLOW_TEST_KEY:-}" = 1 ]; then echo "Checks passed (test key, not for upload)"; else echo "$aab is ready to upload"; fi
