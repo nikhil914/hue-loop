@@ -68,10 +68,10 @@ jobs:
       - name: Fall back to a debug build without the release key
         if: env.BUILD == 'release'
         env:
-          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          ANY_SECRET: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' || secrets.RELEASE_KEYSTORE_PASSWORD != '' || secrets.RELEASE_KEY_ALIAS != '' || secrets.RELEASE_KEY_PASSWORD != '' }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::No release keystore secret, building a debug APK instead"
+          if [ "$ANY_SECRET" = false ]; then
+            echo "::warning::No release key secrets, building a debug APK instead"
             echo "BUILD=debug" >> "$GITHUB_ENV"
           fi
 
