@@ -1,0 +1,213 @@
+name: Signed build check
+
+on:
+  push:
+    branches: [check/signed-build]
+
+concurrency:
+  group: ${{ github.workflow }}-v1.2.0
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.6.3
+  TAG: v1.2.0
+  BUILD: release
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
+          if [ "$TAG" != "v$version" ]; then
+            echo "Tag $TAG does not match config/version $version in project.godot"
+            exit 1
+          fi
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-${{ env.GODOT_VERSION }}-android
+
+      - name: Download Godot and Android templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          mkdir -p ~/godot
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          curl -fsSL -o /tmp/tpl.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/tpl.tpz 'templates/android_*' 'templates/version.txt' -d /tmp/tpl
+          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$dest"
+          mv /tmp/tpl/templates/* "$dest/"
+
+      - name: Check the release key
+        if: env.BUILD == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: tools/check_key.sh
+
+      - name: Cache debug keystore
+        if: env.BUILD == 'debug'
+        uses: actions/cache@v4
+        with:
+          path: ~/debug-keystore
+          key: android-debug-keystore-v1
+
+      - name: Make debug keystore
+        if: env.BUILD == 'debug'
+        run: |
+          ks=~/debug-keystore/debug.keystore
+          if [ ! -f "$ks" ]; then
+            mkdir -p ~/debug-keystore
+            keytool -genkeypair -keystore "$ks" -storepass android -alias androiddebugkey \
+              -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          # Godot refuses a debug export unless a debug keystore is configured.
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$ks"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+
+      - name: Export unsigned APK
+        run: |
+          if [ "$BUILD" = debug ]; then
+            # Own package id and label so it installs next to the store build.
+            sed -i \
+              -e 's/^package\/unique_name="\(.*\)"/package\/unique_name="\1.debug"/' \
+              -e 's/^package\/name="\(.*\)"/package\/name="\1 Debug"/' \
+              export_presets.cfg
+          fi
+          GODOT=~/godot/godot tools/build_apk.sh "$BUILD"
+
+      - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          if [ "$BUILD" = debug ]; then
+            ks="$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
+            set -- --ks "$ks" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android
+            suffix=-debug
+          else
+            ks="$RUNNER_TEMP/release.keystore"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$ks"
+            set -- --ks "$ks" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD
+            suffix=
+          fi
+          mkdir -p out
+          version=${TAG#v}
+          apk="out/hue-loop-$version$suffix.apk"
+          "$tools/zipalign" -f -p 4 "build/hue_loop-unsigned.apk" out/aligned.apk
+          "$tools/apksigner" sign "$@" --out "$apk" out/aligned.apk
+          "$tools/apksigner" verify "$apk"
+          rm out/aligned.apk
+          if [ "$BUILD" = release ]; then rm -f "$ks"; fi
+
+      # The key and its keystore must share one password: Godot takes only one.
+      - name: Build Play bundle
+        if: env.BUILD == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          # Godot's Gradle build needs JDK 17. The editor settings saved by the APK
+          # export point at the runner's default JDK, which is newer.
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          settings=~/.config/godot/editor_settings-4.6.tres
+          if [ -f "$settings" ]; then
+            sed -i "s#^export/android/java_sdk_path = .*#export/android/java_sdk_path = \"$JAVA_HOME\"#" "$settings"
+          fi
+          mkdir -p ~/Android
+          ln -sfn "$ANDROID_HOME" ~/Android/Sdk
+          ks="$RUNNER_TEMP/upload.keystore"
+          trap 'rm -f "$ks"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$ks"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$ks"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEY_ALIAS"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASSWORD"
+          GODOT=~/godot/godot tools/build_release.sh "out/hue-loop-${TAG#v}.aab"
+          tools/check_aab.sh "out/hue-loop-${TAG#v}.aab"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hue-loop-1.2.0-signed
+          path: out/*
+          retention-days: 7
+
+      - name: Universal APK from the bundle, test key
+        run: |
+          jar=$(ls build/bundletool-*.jar)
+          keytool -genkeypair -keystore /tmp/t.ks -storepass android -keypass android -alias t -keyalg RSA -keysize 2048 -validity 5 -dname CN=test
+          java -jar "$jar" build-apks --bundle=out/hue-loop-1.2.0.aab --output=/tmp/u.apks --mode=universal --ks=/tmp/t.ks --ks-pass=pass:android --ks-key-alias=t --key-pass=pass:android
+          unzip -o /tmp/u.apks universal.apk -d /tmp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal
+          path: /tmp/universal.apk
+          retention-days: 1
+
+  run:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: universal
+      - name: Play on an Android 16 emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          img="system-images;android-36;google_apis;x86_64"
+          yes | sdkmanager "emulator" "platform-tools" "$img" > /dev/null
+          echo no | avdmanager create avd -n t -k "$img" -d pixel_6 > /dev/null
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          adb shell getprop ro.product.cpu.abilist; adb shell getprop ro.build.version.sdk
+          mkdir shots; P=com.redbrickdev.hueloop
+          adb install universal.apk
+          adb logcat -c
+          shot() { adb exec-out screencap -p > "shots/$1.png"; echo "$1 pid=$(adb shell pidof $P) focus=$(adb shell dumpsys window | grep -m1 mCurrentFocus)"; }
+          adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
+          sleep 40; shot 1-launch
+          adb shell wm size
+          read -r W H <<< "$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | tr x ' ')"
+          for y in 76 79 82; do adb shell input tap $((W / 4)) $((H * y / 100)); sleep 2; done
+          sleep 8; shot 2-play
+          adb shell input keyevent KEYCODE_BACK; sleep 6; shot 3-back
+          adb shell input keyevent KEYCODE_BACK; sleep 6; shot 4-back
+          adb shell am force-stop $P; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 25; shot 5-relaunch
+          adb logcat -d > logcat.txt; grep -E "FATAL|AndroidRuntime: |Fatal signal|SCRIPT ERROR|godot *: (USER )?ERROR" logcat.txt | head -30 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run
+          path: |
+            shots
+            logcat.txt
+            emu.log
+          retention-days: 3
