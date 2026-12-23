@@ -27,7 +27,7 @@ jobs:
           name: universal
           run-id: 51255952514
           github-token: ${{ github.token }}
-      - run: pip install -q pillow --break-system-packages
+      - run: pip install -q pillow --break-system-packages; sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends libpulse0 libgl1-mesa-dri libgl1 libegl1 libxkbcommon-x11-0 libxkbfile1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcomposite1 libxcursor1 libxi6 libxtst6 libxdamage1 libnss3 libasound2t64 > /dev/null
       - name: Play on an Android 16 emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -38,8 +38,8 @@ jobs:
           yes | sdkmanager "emulator" "platform-tools" "$img" > /dev/null
           echo no | avdmanager create avd -n t -k "$img" -d pixel_6 > /dev/null
           export LIBGL_ALWAYS_SOFTWARE=1; nohup xvfb-run -a -s '-screen 0 1280x2560x24 +extension GLX' emulator -avd t -no-metrics -no-audio -no-boot-anim -no-snapshot -gpu host -memory 4096 > emu.log 2>&1 &
-          sleep 15; grep -iE 'gles|gpu|error|fatal|vendor|renderer' emu.log | grep -v queryConfigs | head -30; pgrep -fa qemu | cut -c1-80 || { echo 'emulator is not running'; exit 1; }
-          timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 15; grep -iE 'gles|gpu|error|fatal|vendor|renderer' emu.log | grep -v queryConfigs | head -30; pgrep -a '^qemu' | cut -c1-80 || cat emu.log; pgrep '^qemu' > /dev/null || { echo 'emulator is not running'; exit 1; }
+          timeout 240 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           adb shell getprop ro.product.cpu.abilist; adb shell getprop ro.build.version.sdk
           date; mkdir shots; P=com.redbrickdev.hueloop
           adb shell settings put secure immersive_mode_confirmations confirmed
