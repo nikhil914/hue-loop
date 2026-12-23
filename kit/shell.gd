@@ -12,6 +12,7 @@ const GRAPHICS: Array = [["auto", "Auto"], ["high", "High"], ["balanced", "Balan
 
 var _root: MarginContainer
 var _overlay: Control
+var _back: BackGate = BackGate.new()
 var _screen: String = ""
 var _level: int = 0
 var _game: Control
@@ -177,8 +178,14 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _back.request(Time.get_ticks_msec()):
 		go_back()
+
+
+func _input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key != null and KEY_BACK in [key.keycode, key.physical_keycode]:
+		_back.key(key.pressed, Time.get_ticks_msec())
 
 
 func _unhandled_input(event: InputEvent) -> void:
