@@ -7,6 +7,8 @@ var icon_name: String = "":
 		icon_name = v
 		queue_redraw()
 var icon_color: Color = Ui.TEXT
+## Height of the raised lip, set by Ui.tactile; the icon sinks with the face.
+var lip: int = 0
 var badge: String = "":
 	set(v):
 		badge = v
@@ -14,14 +16,16 @@ var badge: String = "":
 
 
 func _draw() -> void:
-	var c: Vector2 = size * 0.5
+	var sunk: bool = get_draw_mode() in [DRAW_PRESSED, DRAW_HOVER_PRESSED]
+	var shift: float = lip * (0.4 if sunk else -0.5)
+	var c: Vector2 = size * 0.5 + Vector2(0, shift)
 	var r: float = minf(size.x, size.y) * 0.26
 	var col: Color = icon_color if not disabled else Ui.MUTED
 	var w: float = maxf(4.0, r * 0.22)
 	draw_icon(self, icon_name, c, r, col, w)
 	if badge != "":
-		var bc: Vector2 = Vector2(size.x - r * 0.75, r * 0.75)
-		draw_circle(bc, r * 0.52, Ui.GOLD)
+		var bc: Vector2 = Vector2(size.x - r * 0.75, r * 0.75 + maxf(shift, 0.0))
+		draw_circle(bc, r * 0.52, Ui.GOLD if not disabled else Ui.MUTED)
 		var font: Font = get_theme_default_font()
 		var fs: int = int(r * 0.7)
 		draw_string(font, bc + Vector2(-r, fs * 0.36), badge, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Ui.BG)

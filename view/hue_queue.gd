@@ -26,7 +26,7 @@ func _draw() -> void:
 	var x: float = (size.x - total_w) * 0.5
 	for k: int in shown:
 		var r: HueGame.Roller = rollers[k + 1]
-		HueArt.draw_roller(self, font, Vector2(x + chip.x * 0.5, size.y * 0.5), chip, r.colour, colors[r.colour], r.charge, 0.85, false)
+		HueArt.draw_roller(self, HueArt.bold_font(), Vector2(x + chip.x * 0.5, size.y * 0.5), chip, r.colour, colors[r.colour], r.charge, 0.85, false)
 		x += chip.x + Ui.GAP_S
 	if extra > 0:
 		draw_string(font, Vector2(x - Ui.GAP_S * 0.5, size.y * 0.5 + Ui.FONT_TINY * 0.35), "+%d" % extra, HORIZONTAL_ALIGNMENT_CENTER, chip.x, Ui.FONT_TINY, Ui.MUTED)

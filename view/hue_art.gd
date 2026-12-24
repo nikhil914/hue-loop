@@ -61,15 +61,15 @@ static func draw_symbol(ci: CanvasItem, colour: int, c: Vector2, r: float, col: 
 static func draw_roller(ci: CanvasItem, font: Font, c: Vector2, size: Vector2, colour: int, col: Color, charge: int, alpha: float = 1.0, show_symbol: bool = true) -> void:
 	var rect: Rect2 = Rect2(c - size * 0.5, size)
 	var rad: int = int(minf(size.x, size.y) * 0.32)
-	var shadow: StyleBoxFlat = Ui.box(Color(0, 0, 0, 0.28 * alpha), rad)
+	var shadow: StyleBoxFlat = Ui.scratch(Color(0, 0, 0, 0.28 * alpha), rad)
 	ci.draw_style_box(shadow, Rect2(rect.position + Vector2(0, size.y * 0.08), rect.size))
 	if charge <= 0:
-		var hollow: StyleBoxFlat = Ui.box(Color(Ui.BG, 0.6 * alpha), rad)
+		var hollow: StyleBoxFlat = Ui.scratch(Color(Ui.BG, 0.6 * alpha), rad)
 		hollow.border_color = Color(col, 0.8 * alpha)
 		hollow.set_border_width_all(int(maxf(3.0, size.y * 0.08)))
 		ci.draw_style_box(hollow, rect)
 		return
-	var body: StyleBoxFlat = Ui.box(Color(col, alpha), rad)
+	var body: StyleBoxFlat = Ui.scratch(Color(col, alpha), rad)
 	body.border_color = Color(col.darkened(0.35), alpha)
 	body.set_border_width_all(int(maxf(2.0, size.y * 0.06)))
 	ci.draw_style_box(body, rect)

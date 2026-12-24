@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: tools/perf.sh  (prints draw calls and primitives for three play states, OpenGL 3 under xvfb)
+# Usage: tools/perf.sh  (prints draw calls and primitives for three play states on each Graphics level, OpenGL 3 under xvfb)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GODOT=${GODOT:-godot}
