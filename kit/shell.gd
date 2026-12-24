@@ -641,7 +641,8 @@ func _on_finished(won: bool, stars: int, text: String) -> void:
 
 
 func _fill_stars(row: StarRow, stars: int) -> void:
-	var tw: Tween = create_tween()
+	# Bound to the row, so leaving the sheet early ends the count too.
+	var tw: Tween = create_tween().bind_node(row)
 	for k: int in stars:
 		tw.tween_interval(0.25 if k == 0 else 0.3)
 		var n: int = k + 1
@@ -686,10 +687,9 @@ func _show_sheet(content: Control) -> Control:
 	shade.add_child(col)
 	add_child(shade)
 	_overlay = shade
-	if not reduce_motion():
-		shade.modulate.a = 0.0
-		var tw: Tween = create_tween()
-		tw.tween_property(shade, "modulate:a", 1.0, Ui.BASE)
+	shade.modulate.a = 0.0
+	var tw: Tween = create_tween().bind_node(shade)
+	tw.tween_property(shade, "modulate:a", 1.0, Ui.FAST if reduce_motion() else Ui.BASE)
 	return shade
 
 
