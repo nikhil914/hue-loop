@@ -9,7 +9,7 @@ Everything needed to pick up Hue Loop as its own project, without reading the re
 | Game | Hue Loop |
 | Type | Standalone Android app, portrait |
 | Package | `com.redbrickdev.hueloop` |
-| Version | 1.2.0 (version code 10200) in code: 3D board and daily play. Latest release is 1.0.0 |
+| Version | 1.3.0 (version code 10300): 3D polish, tactile feedback and safe-area play screen |
 | Engine | Godot 4.6.3 stable, GDScript, Compatibility renderer |
 | Tests | GUT 9.6.1, kept in `addons/gut` |
 | Code | [nikhil914/hue-loop](https://github.com/nikhil914/hue-loop), split out of [`apps/hue_loop/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/hue_loop) in [nikhil914/rolling-towers](https://github.com/nikhil914/rolling-towers) with its history |
@@ -123,4 +123,4 @@ Keep the package name and the signing key. Android only installs an update over 
 
 Paste this as the first message or the project instructions of a new project for this game:
 
-> You are working on **Hue Loop**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.hueloop`, current version 1.2.0 (not released yet). The code is at https://github.com/nikhil914/hue-loop. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.
+> You are working on **Hue Loop**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.hueloop`, current version 1.3.0. The code is at https://github.com/nikhil914/hue-loop. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.
