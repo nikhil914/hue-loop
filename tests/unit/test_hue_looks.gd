@@ -41,3 +41,21 @@ func test_tile_colours_keep_contrast_in_every_style() -> void:
 			for belt: String in HueLooks.ids_in("belt"):
 				assert_gte(HueLooks.contrast(shown, HueLooks.STYLE[belt]["belt"]), 3.0, "%s roller on %s" % [c.to_html(), belt])
 		assert_gte(HueLooks.contrast(HueLooks.lifted(levels.pin_color, lift), HueLooks.BASE), 3.0, "pins in %s" % finish)
+
+
+func test_marks_stand_out_on_every_paint() -> void:
+	for c: Color in levels.colors:
+		assert_gte(HueLooks.contrast(HueArt.ink_for(c), c), 3.0, "mark on %s" % c.to_html())
+
+
+func test_earned_look_shows_on_the_board() -> void:
+	var kept: Dictionary = Save.data.duplicate(true)
+	Save.data["graphics"] = "high"
+	Save.data["stars"] = {"0": 3, "1": 3, "2": 3}
+	Save.data["looks"] = {"belt": "belt_navy", "finish": "finish_gloss"}
+	var v: HueView = HueView.new()
+	v.setup(levels.levels[0], levels, 0)
+	add_child_autofree(v)
+	assert_eq((v.board as HueStage3D).looks["belt"], "belt_navy")
+	assert_eq((v.board as HueStage3D).looks["finish"], "finish_matte", "still locked at 9 stars")
+	Save.data = kept

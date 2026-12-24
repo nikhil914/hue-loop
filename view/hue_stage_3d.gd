@@ -39,6 +39,15 @@ const DETAIL: Dictionary = {
 	"balanced": [2, 1, 14, 1],
 	"saver": [1, 1, 10, 1],
 }
+## Sun and ambient energy with and without a shadow pass. The Compatibility renderer adds a
+## shadowed light in a second pass that comes out brighter, so each case has its own level and
+## every quality shows a paint at the same strength.
+const LIGHT_SHADOWED: Vector2 = Vector2(0.5, 0.2)
+const LIGHT_PLAIN: Vector2 = Vector2(0.95, 0.42)
+const KEY_COLOR: Color = Color("#fff7ec")
+const FILL_COLOR: Color = Color("#dfe6f5")
+## Ui.BG as fed to the backdrop: the renderer's quick sRGB curve shows darks about three steps low.
+const PAGE: Color = Color("#1a1d26")
 const BELT_SHADER: String = """
 shader_type spatial;
 render_mode cull_disabled;
@@ -80,10 +89,12 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec4 top_color : source_color;
 uniform vec4 bottom_color : source_color;
+uniform vec4 page_color : source_color;
 void fragment() {
-	vec2 p = UV - vec2(0.5);
-	float vignette = 1.0 - dot(p, p) * 0.5;
-	ALBEDO = mix(top_color.rgb, bottom_color.rgb, UV.y) * vignette;
+	// Melts into the page at the edges, so the board has no box round it.
+	vec2 p = min(SCREEN_UV, 1.0 - SCREEN_UV);
+	float inside = smoothstep(0.0, 0.2, p.x) * smoothstep(0.0, 0.26, p.y);
+	ALBEDO = mix(page_color.rgb, mix(top_color.rgb, bottom_color.rgb, UV.y), inside);
 }
 """
 
@@ -137,6 +148,7 @@ var _w: int = 0
 var _h: int = 0
 var _shown: PackedInt32Array = PackedInt32Array()
 var _sym_count: PackedInt32Array = PackedInt32Array()
+var _roller_marks: PackedInt32Array = PackedInt32Array()
 var _initial: PackedInt32Array = PackedInt32Array()
 var _tile_colors: PackedColorArray = PackedColorArray()
 var _style: Dictionary = {}
@@ -206,9 +218,10 @@ func _ready() -> void:
 
 
 func _make_materials() -> void:
-	_m_vc = _lit_material(0.7, 0.4, 0.25)
-	_m_tile = _lit_material(float(_style["tile_rough"]), float(_style["tile_spec"]), 0.15)
-	_m_sleeve = _lit_material(float(_style["sleeve_rough"]), 0.3, float(_style["sleeve_rim"]))
+	_m_vc = _lit_material(0.8, 0.25, 0.12)
+	# Finishes keep their order from chalk to gloss, moved to the matte end so no paint washes out.
+	_m_tile = _lit_material(0.5 + 0.5 * float(_style["tile_rough"]), 0.5 * float(_style["tile_spec"]), 0.0)
+	_m_sleeve = _lit_material(maxf(0.78, float(_style["sleeve_rough"])), 0.2, 0.4 * float(_style["sleeve_rim"]))
 	_m_fx = StandardMaterial3D.new()
 	_m_fx.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_m_fx.vertex_color_use_as_albedo = true
@@ -217,16 +230,18 @@ func _make_materials() -> void:
 	_m_fx.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_m_fx.no_depth_test = false
 	_m_belt = _shader_material(BELT_SHADER)
-	_m_belt.set_shader_parameter("belt_color", _style["belt"])
-	_m_belt.set_shader_parameter("edge_color", _style["belt_edge"])
+	# Lifted a little so shadows under the rollers and the chevrons both read.
+	_m_belt.set_shader_parameter("belt_color", (_style["belt"] as Color).lightened(0.07))
+	_m_belt.set_shader_parameter("edge_color", (_style["belt_edge"] as Color).lightened(0.16))
 	_m_blob = _shader_material(BLOB_SHADER)
 	_m_gloss = _shader_material(GLOSS_SHADER)
 	_m_back = _shader_material(BACK_SHADER)
 	_m_back.set_shader_parameter("top_color", _style["back_top"])
 	_m_back.set_shader_parameter("bottom_color", _style["back_bottom"])
+	_m_back.set_shader_parameter("page_color", PAGE)
 
 
-func _lit_material(rough: float, spec: float, rim: float) -> StandardMaterial3D:
+static func _lit_material(rough: float, spec: float, rim: float) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
@@ -247,22 +262,28 @@ func _shader_material(code: String) -> ShaderMaterial:
 	return m
 
 
+## Warm key from the upper left and a cool fill, shared with the title art.
+static func light_rig(sun: DirectionalLight3D, env: Environment, shadows: bool) -> void:
+	var level: Vector2 = LIGHT_SHADOWED if shadows else LIGHT_PLAIN
+	sun.rotation_degrees = Vector3(-52.0, -145.0, 0.0)
+	sun.light_color = KEY_COLOR
+	sun.light_energy = level.x
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = FILL_COLOR
+	env.ambient_light_energy = level.y
+
+
 func _build_world(shadows: bool) -> void:
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = _style["back_bottom"]
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = (_style["back_top"] as Color).lerp(Color("#f4f1ee"), 0.8)
-	_env.ambient_light_energy = 0.2
 	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	_env.glow_enabled = false
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = _env
 	_view.add_child(we)
 	_sun = DirectionalLight3D.new()
-	_sun.rotation_degrees = Vector3(-52.0, -145.0, 0.0)
-	_sun.light_color = Color("#fff8f0")
-	_sun.light_energy = 0.52
+	light_rig(_sun, _env, shadows)
 	_sun.shadow_enabled = shadows
 	_sun.shadow_opacity = 0.68
 	_sun.shadow_blur = 1.5
@@ -343,7 +364,7 @@ func _build_pools() -> void:
 	_handles = _multi(MeshKit.roller_frame(SLEEVE_L, mini(sides, 12)), slots, _m_vc, _view, false)
 	_blobs = _multi(_flat_quad(), slots + DROPS, _m_blob, _view, false)
 	_aims = _multi(MeshKit.beam(), slots, _m_fx, _view, false)
-	_targets = _multi(MeshKit.ring(0.4, 0.5, 24), slots, _m_fx, _view, false)
+	_targets = _multi(MeshKit.ring(0.33, 0.42, 24), slots, _m_fx, _view, false)
 	_pops = _multi(_tile_mesh(), POPS, _m_tile, _view, false)
 	var dot: SphereMesh = SphereMesh.new()
 	dot.radius = 0.5
@@ -365,13 +386,13 @@ func _build_pools() -> void:
 	_part_col.resize(PARTS)
 	_drop_pos.resize(DROPS)
 	_drop_t.resize(DROPS)
-	var font: Font = load("res://kit/Fredoka.ttf")
+	var font: Font = HueArt.bold_font()
 	for i: int in slots:
 		var l: Label3D = Label3D.new()
 		l.font = font
 		l.font_size = 96
-		l.outline_size = 18
-		l.pixel_size = 0.0058
+		l.outline_size = 26
+		l.pixel_size = 0.0046 if symbols_on_tiles else 0.0056
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = true
 		l.fixed_size = false
@@ -448,6 +469,7 @@ func _rebuild_board() -> void:
 	_shown.resize(_w * _h)
 	_shown.fill(-99)
 	_sym_count.resize(HueArt.SYMBOLS.size())
+	_roller_marks.resize(HueArt.SYMBOLS.size())
 	_tile_colors = PackedColorArray()
 	var lift: float = float(_style["tile_lift"])
 	for c: Color in colors:
@@ -479,13 +501,13 @@ func _rebuild_board() -> void:
 	_pinheads = _board_multi(_pin_mesh(), _m_vc, false)
 	if symbols_on_tiles:
 		for name: String in HueArt.SYMBOLS:
-			_symbols.append(_board_multi(MeshKit.symbol(name, 0.05), _m_vc, false))
+			_symbols.append(_board_multi(MeshKit.symbol(name, 0.03), _m_vc, false, _labels.size()))
 	_clear_effects()
 	_sync_tiles(true)
 
 
-func _board_multi(mesh: Mesh, mat: Material, shadows: bool) -> MultiMesh:
-	return _multi(mesh, _w * _h, mat, _board, shadows)
+func _board_multi(mesh: Mesh, mat: Material, shadows: bool, extra: int = 0) -> MultiMesh:
+	return _multi(mesh, _w * _h + extra, mat, _board, shadows)
 
 
 ## Draws the first n instances; an empty pool is hidden so it costs no draw call.
@@ -780,8 +802,6 @@ func _process(delta: float) -> void:
 		_belt_offset += delta * IDLE_BELT
 	_last_frac = frac
 	_m_belt.set_shader_parameter("offset", _belt_offset)
-	_update_rollers(fx)
-	_update_effects(fx)
 	if _win_t >= 0.0 and _win_t < WIN_TIME:
 		_win_t += fx
 		_update_win()
@@ -795,6 +815,8 @@ func _process(delta: float) -> void:
 			break
 	if changed:
 		_sync_tiles()
+	_update_rollers(fx)
+	_update_effects(fx)
 
 
 ## Writes the visible tiles, pins and marks into their MultiMeshes, packed at the front, so
@@ -825,7 +847,7 @@ func _sync_tiles(_force: bool = false) -> void:
 				np += 1
 			elif v < _symbols.size():
 				var n: int = _sym_count[v]
-				_symbols[v].set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(0.42, 1.0, 0.42) * k), cell_world(c, BASE_TOP + TILE_H * (0.5 + k * 0.5))))
+				_symbols[v].set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(0.54, 1.0, 0.54) * k), cell_world(c, BASE_TOP + TILE_H * (0.5 + k * 0.5))))
 				_symbols[v].set_instance_color(n, HueArt.ink_for(_tile_colors[v]))
 				_sym_count[v] = n + 1
 	_show(_tiles, nt)
@@ -878,6 +900,7 @@ func _update_rollers(delta: float) -> void:
 	var slots: int = _labels.size()
 	var na: int = 0
 	var nb: int = 0
+	_roller_marks.fill(0)
 	var playing: bool = game.state == HueGame.State.PLAYING
 	var f: float = frac if playing else 0.0
 	for i: int in slots:
@@ -913,7 +936,15 @@ func _update_rollers(delta: float) -> void:
 		if _label_charge[i] != r.charge:
 			_label_charge[i] = r.charge
 			l.text = str(r.charge)
-		l.position = centre + Vector3(0, ROLLER_R, 0)
+		var over: Vector3 = Vector3(0, ROLLER_R * k, 0)
+		l.position = centre + over
+		if not empty and r.colour < _symbols.size():
+			# Number and mark share the sleeve, split along its length.
+			l.position = centre + over - basis.x * 0.2
+			var m: int = _sym_count[r.colour] + _roller_marks[r.colour]
+			_symbols[r.colour].set_instance_transform(m, Transform3D(Basis.from_scale(Vector3(0.34, 1.0, 0.34)), centre + over + basis.x * 0.21))
+			_symbols[r.colour].set_instance_color(m, HueArt.ink_for(_tile_colors[r.colour]))
+			_roller_marks[r.colour] += 1
 		var t: Vector2i = game.board.first_visible(r.stop)
 		if aim_lines and playing and r.charge > 0 and t.x >= 0 and game.board.at(t) == r.colour:
 			var a: Vector3 = Vector3(p.x, BASE_TOP + TILE_H + 0.1, p.z)
@@ -921,10 +952,12 @@ func _update_rollers(delta: float) -> void:
 			var d: Vector3 = bpt - a
 			var side: Vector3 = d.normalized().cross(Vector3.UP) * 0.13
 			_aims.set_instance_transform(na, Transform3D(Basis(d, Vector3.UP, side), (a + bpt) * 0.5))
-			_aims.set_instance_color(na, Color(_tile_colors[r.colour], 0.45))
+			_aims.set_instance_color(na, Color(_tile_colors[r.colour].lightened(0.2), 0.8))
 			_targets.set_instance_transform(na, Transform3D(Basis.IDENTITY, bpt + Vector3(0, 0.02, 0)))
-			_targets.set_instance_color(na, Color(_tile_colors[r.colour], 0.95))
+			_targets.set_instance_color(na, HueArt.ink_for(_tile_colors[r.colour]))
 			na += 1
+	for c: int in _symbols.size():
+		_show(_symbols[c], _sym_count[c] + _roller_marks[c])
 	_show(_aims, na)
 	_show(_targets, na)
 	_show(_sleeves, nb)

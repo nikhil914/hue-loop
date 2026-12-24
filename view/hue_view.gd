@@ -189,7 +189,7 @@ func _make_stage() -> HueStage:
 		var s3: HueStage3D = HueStage3D.new()
 		s3.quality = mode
 		s3.clock.shake_scale = EffectsClock.shake_scale_for(str(Save.get_value("shake", "full")))
-		s3.looks = HueLooks.equipped(Save.get_value("looks", {}), {})
+		s3.looks = HueLooks.equipped(Save.get_value("looks", {}), HueJournal.progress(Save.data))
 		s = s3
 	s.game = game
 	s.colors = colors
