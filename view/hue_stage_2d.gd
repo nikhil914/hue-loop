@@ -4,9 +4,9 @@ extends HueStage
 ## Used for the Simple board setting and as the fallback on weak phones.
 
 const RING_PAD_CELLS: float = 1.35
-const WIPE_TIME: float = 0.28
 const PIN_TIME: float = 0.35
-const STAMP_TIME: float = 1.2
+const STAMP_TIME: float = 1.7
+const HOP_TIME: float = 0.2
 const MAX_PARTICLES: int = 120
 
 var stamp_text: String = ""
@@ -17,6 +17,7 @@ var _belt_off: float = 40.0
 var _wipes: Array[Dictionary] = []
 var _pins: Array[Dictionary] = []
 var _parts: Array[Dictionary] = []
+var _hops: Dictionary = {}
 var _tread: float = 0.0
 var _stamp: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -53,6 +54,11 @@ func is_busy() -> bool:
 
 func reset_game(g: HueGame) -> void:
 	game = g
+	_hops.clear()
+	_wipes.clear()
+	_pins.clear()
+	_parts.clear()
+	_stamp = 0.0
 	_layout()
 
 
@@ -76,16 +82,22 @@ func stop_upright(stop: int) -> bool:
 
 
 func add_wipe(c: Vector2i, colour: int) -> void:
-	_wipes.append({"cell": c, "colour": colour, "t": WIPE_TIME})
+	var life: float = wipe_seconds(reduce_motion, fast)
+	_wipes.append({"cell": c, "colour": colour, "t": life, "len": life})
 	if reduce_motion:
 		return
 	var col: Color = colors[colour]
-	for k: int in 7:
+	for k: int in (3 if fast else 7):
 		if _parts.size() >= MAX_PARTICLES:
 			break
 		var a: float = _rng.randf() * TAU
 		var sp: float = _cell * _rng.randf_range(2.0, 4.5)
-		_parts.append({"p": cell_center(c), "v": Vector2(cos(a), sin(a)) * sp, "c": col, "t": 0.45, "r": _cell * _rng.randf_range(0.07, 0.14)})
+		_parts.append({"p": cell_center(c), "v": Vector2(cos(a), sin(a)) * sp, "c": col, "t": 0.27 if fast else 0.45, "r": _cell * _rng.randf_range(0.07, 0.14)})
+
+
+func on_launch(r: HueGame.Roller) -> void:
+	if not reduce_motion:
+		_hops[r] = HOP_TIME
 
 
 func add_pin_pop(c: Vector2i) -> void:
@@ -125,6 +137,10 @@ func _process(delta: float) -> void:
 		p["v"] = v * (1.0 - 3.0 * delta) + Vector2(0, _cell * 6.0 * delta)
 	_parts = _parts.filter(func(p: Dictionary) -> bool: return float(p["t"]) > 0.0)
 	_stamp = maxf(0.0, _stamp - delta)
+	for r: HueGame.Roller in _hops.keys():
+		_hops[r] = float(_hops[r]) - delta
+		if float(_hops[r]) <= 0.0:
+			_hops.erase(r)
 	queue_redraw()
 
 
@@ -151,7 +167,7 @@ func _draw() -> void:
 			if v >= 0:
 				_draw_tile(r, colors[v], rad)
 				if symbols_on_tiles:
-					HueArt.draw_symbol(self, v, r.get_center(), _cell * 0.18, HueArt.ink_for(colors[v]))
+					HueArt.draw_symbol(self, v, r.get_center(), _cell * 0.23, HueArt.ink_for(colors[v]))
 			elif v == HueBoard.PIN:
 				_draw_tile(r, pin_color, rad)
 				draw_circle(r.get_center(), _cell * 0.17, pin_color.darkened(0.45))
@@ -159,10 +175,10 @@ func _draw() -> void:
 			else:
 				draw_circle(r.get_center(), _cell * 0.035, Color(Ui.LINE, 0.7))
 	for w: Dictionary in _wipes:
-		var k: float = float(w["t"]) / WIPE_TIME
+		var k: float = float(w["t"]) / float(w["len"])
 		var c: Vector2i = w["cell"]
 		var r: Rect2 = Rect2(_origin + Vector2(c) * _cell, Vector2(_cell, _cell)).grow(-gap)
-		var sc: float = k if not reduce_motion else 1.0
+		var sc: float = punch(1.0 - k) if not reduce_motion else 1.0
 		var col: Color = colors[int(w["colour"])]
 		_draw_tile(Rect2(r.get_center() - r.size * 0.5 * sc, r.size * sc), Color(col, k), rad)
 	for p: Dictionary in _pins:
@@ -174,8 +190,8 @@ func _draw() -> void:
 		for r: HueGame.Roller in game.belt:
 			var t: Vector2i = b.first_visible(r.stop)
 			if r.charge > 0 and t.x >= 0 and b.at(t) == r.colour:
-				draw_line(stop_point(r.stop), cell_center(t), Color(colors[r.colour], 0.45), _cell * 0.14, true)
-				draw_arc(cell_center(t), _cell * 0.5, 0.0, TAU, 20, Color(colors[r.colour], 0.9), _cell * 0.07, true)
+				draw_line(stop_point(r.stop), cell_center(t), Color(colors[r.colour].lightened(0.2), 0.6), _cell * 0.1, true)
+				draw_arc(cell_center(t), _cell * 0.36, 0.0, TAU, 20, HueArt.ink_for(colors[r.colour]), _cell * 0.08, true)
 	var arrow: Vector2 = stop_point(0) + Vector2(-_cell * 0.95, 0)
 	draw_colored_polygon(PackedVector2Array([arrow + Vector2(-_cell * 0.22, -_cell * 0.26), arrow + Vector2(_cell * 0.22, 0), arrow + Vector2(-_cell * 0.22, _cell * 0.26)]), Ui.MUTED)
 	for r: HueGame.Roller in game.belt:
@@ -183,6 +199,8 @@ func _draw() -> void:
 		var sz: Vector2 = Vector2(_cell * 0.95, _cell * 0.6)
 		if stop_upright(r.stop):
 			sz = Vector2(sz.y, sz.x)
+		if _hops.has(r):
+			sz *= 1.0 + 0.3 * sin(float(_hops[r]) / HOP_TIME * PI)
 		var fade: float = 1.0
 		if r.charge <= 0:
 			fade = clampf(1.0 - float(r.travelled) / float(b.stop_count()), 0.3, 1.0)
@@ -190,14 +208,7 @@ func _draw() -> void:
 	for p: Dictionary in _parts:
 		draw_circle(p["p"], float(p["r"]), Color(p["c"], clampf(float(p["t"]) * 2.5, 0.0, 1.0)))
 	if _stamp > 0.0 and stamp_text != "":
-		var k: float = _stamp / STAMP_TIME
-		var fs: int = int(minf(board_rect.size.x / 7.0, Ui.FONT_HUGE))
-		var grow: float = 1.0 if reduce_motion else 1.0 + 0.15 * clampf((k - 0.8) * 5.0, 0.0, 1.0)
-		fs = int(fs * grow)
-		var center: Vector2 = board_rect.get_center()
-		var plate: Rect2 = Rect2(center - Vector2(board_rect.size.x * 0.45, fs * 0.8), Vector2(board_rect.size.x * 0.9, fs * 1.6))
-		draw_style_box(Ui.box(Color(Ui.BG, 0.85 * minf(1.0, k * 3.0)), Ui.RADIUS), plate)
-		draw_string(font, Vector2(plate.position.x, center.y + fs * 0.35), stamp_text, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, fs, Color(Ui.GOOD, minf(1.0, k * 3.0)))
+		draw_stamp(self, stamp_text, Vector2(board_rect.get_center().x, board_rect.end.y + _belt_off), size, 1.0 if reduce_motion else STAMP_TIME - _stamp)
 
 
 func _draw_tile(r: Rect2, col: Color, rad: int) -> void:
