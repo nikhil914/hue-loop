@@ -6,7 +6,7 @@ Offline, no ads, no data collection. Android only, portrait. Package `com.redbri
 
 ## Download
 
-Version in code: 1.2.0 (3D board and daily play).
+Version in code: 1.3.0 (3D polish and safe-area play screen).
 
 Version 1.0.0: [hue-loop-1.0.0.apk](https://github.com/nikhil914/rolling-towers/releases/download/apps-v1.0.0/hue-loop-1.0.0.apk), released from the rolling-towers repository before the game moved here. Later versions are on this repository's [releases page](https://github.com/nikhil914/hue-loop/releases).
 
