@@ -33,15 +33,11 @@ func _ready() -> void:
 	add_child(tex)
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#f4f1ee")
-	env.ambient_light_energy = 0.2
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	_view.add_child(we)
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52.0, -145.0, 0.0)
-	sun.light_energy = 0.52
+	HueStage3D.light_rig(sun, env, false)
 	_view.add_child(sun)
 	var cam: Camera3D = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -103,8 +99,8 @@ func _material(col: Color) -> StandardMaterial3D:
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
 	m.albedo_color = col
-	m.roughness = 0.75
-	m.metallic_specular = 0.3
+	m.roughness = 0.85
+	m.metallic_specular = 0.2
 	return m
 
 

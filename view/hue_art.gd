@@ -7,6 +7,11 @@ const NAMES: PackedStringArray = ["red", "orange", "yellow", "green", "blue", "p
 const SYMBOLS: PackedStringArray = ["circle", "triangle", "star", "diamond", "square", "cross", "ring", "bar"]
 
 
+const INK_DARK: Color = Color("#141720")
+
+static var _bold: FontVariation
+
+
 static func colour_name(i: int) -> String:
 	return NAMES[i] if i >= 0 and i < NAMES.size() else "colour %d" % (i + 1)
 
@@ -15,9 +20,18 @@ static func symbol_of(i: int) -> String:
 	return SYMBOLS[posmod(i, SYMBOLS.size())]
 
 
-## Dark ink on light colours, light ink on dark ones.
+## Dark or white, whichever stands out more on the paint.
 static func ink_for(c: Color) -> Color:
-	return Color(0.09, 0.1, 0.14, 0.85) if c.get_luminance() > 0.45 else Color(1, 1, 1, 0.9)
+	return INK_DARK if HueLooks.contrast(INK_DARK, c) >= HueLooks.contrast(Color.WHITE, c) else Color.WHITE
+
+
+## Fredoka at a heavier weight, for numbers that sit on paint.
+static func bold_font() -> FontVariation:
+	if _bold == null:
+		_bold = FontVariation.new()
+		_bold.base_font = load("res://kit/Fredoka.ttf")
+		_bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600}
+	return _bold
 
 
 static func draw_symbol(ci: CanvasItem, colour: int, c: Vector2, r: float, col: Color) -> void:
