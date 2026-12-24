@@ -3,7 +3,6 @@ extends Control
 ## Base main scene: title, level map, gallery, settings, help, game host, result sheets and back handling.
 ## Each app extends this and overrides the hooks in the first block.
 
-const TOP_SAFE: int = 90
 const LEVEL_COLUMNS: int = 3
 const CARD_PICTURE: int = 190
 const SHAKE: Array = [["full", "Full"], ["low", "Low"], ["off", "Off"]]
@@ -11,6 +10,8 @@ const PRIVACY_URL: String = "https://nikhil914.github.io/hue-loop/privacy/"
 const GRAPHICS: Array = [["auto", "Auto"], ["high", "High"], ["balanced", "Balanced"], ["saver", "Saver"], ["simple", "Simple board"]]
 
 var _root: MarginContainer
+## Page margins now in use: left, top, right, bottom.
+var _margins: Vector4i = Vector4i(Ui.PAD, Ui.PAD, Ui.PAD, Ui.PAD)
 var _overlay: Control
 var _back: BackGate = BackGate.new()
 var _screen: String = ""
@@ -141,13 +142,32 @@ func _ready() -> void:
 	add_child(bg)
 	_root = MarginContainer.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "bottom"]:
-		_root.add_theme_constant_override("margin_" + side, Ui.PAD)
-	_root.add_theme_constant_override("margin_top", TOP_SAFE)
 	add_child(_root)
+	_read_safe_area()
+	get_viewport().size_changed.connect(_read_safe_area)
 	open_app()
 	first_screen()
 	_sync_perf_overlay()
+
+
+## Phones report their cutout; a desktop window has none, so it keeps the plain page margin.
+func _read_safe_area() -> void:
+	if not OS.has_feature("mobile"):
+		apply_safe_area(Vector2.ZERO, Rect2(), 0.0)
+		return
+	var gesture: float = Ui.GESTURE_DP * DisplayServer.screen_get_dpi() / 160.0
+	apply_safe_area(Vector2(DisplayServer.window_get_size()), Rect2(DisplayServer.get_display_safe_area()), gesture)
+
+
+## Sets the page margins for a window, its safe area and the bottom gesture strip, in screen pixels.
+func apply_safe_area(window: Vector2, safe: Rect2, gesture: float) -> void:
+	_margins = Ui.safe_margins(window, safe, get_viewport_rect().size, gesture)
+	_root.add_theme_constant_override("margin_left", _margins.x)
+	_root.add_theme_constant_override("margin_top", _margins.y)
+	_root.add_theme_constant_override("margin_right", _margins.z)
+	_root.add_theme_constant_override("margin_bottom", _margins.w)
+	if _perf != null:
+		_perf.position.y = _margins.y - Ui.PAD + Ui.GAP_S
 
 
 ## Debug builds only: fps, draw calls and primitives in the corner.
@@ -156,7 +176,7 @@ func _sync_perf_overlay() -> void:
 	if on and _perf == null:
 		_perf = Ui.label("", Ui.FONT_TINY, Ui.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 		_perf.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		_perf.position = Vector2(-420, 8)
+		_perf.position = Vector2(-420, _margins.y - Ui.PAD + Ui.GAP_S)
 		_perf.size = Vector2(400, 120)
 		_perf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_perf.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -180,6 +200,10 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _back.request(Time.get_ticks_msec()):
 		go_back()
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		# The cutout can be unknown while the app is still opening.
+		if _root != null:
+			_read_safe_area()
 
 
 func _input(event: InputEvent) -> void:
@@ -503,12 +527,7 @@ func start_game(level: int) -> void:
 		Save.bump("plays", level)
 	var box: VBoxContainer = Ui.vbox(Ui.GAP_M)
 	var title: String = level_name(level) if level_count() > 0 else app_title()
-	var bar: HBoxContainer = _top_bar(title, _leave_game)
-	var pad: Node = bar.get_child(2)
-	bar.remove_child(pad)
-	pad.queue_free()
-	bar.add_child(Ui.icon_button("help", "How to play", show_help))
-	box.add_child(bar)
+	box.add_child(_play_bar(title, _leave_game))
 	_game = make_game(level)
 	_game.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_game.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -523,18 +542,24 @@ func start_daily(key: String) -> void:
 	_daily = key
 	_level = -1
 	var box: VBoxContainer = Ui.vbox(Ui.GAP_M)
-	var bar: HBoxContainer = _top_bar(daily_title(key), show_title)
-	var pad: Node = bar.get_child(2)
-	bar.remove_child(pad)
-	pad.queue_free()
-	bar.add_child(Ui.icon_button("help", "How to play", show_help))
-	box.add_child(bar)
+	box.add_child(_play_bar(daily_title(key), show_title))
 	_game = make_daily(key)
 	_game.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_game.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_game.connect("finished", _on_finished)
 	box.add_child(_game)
 	_root.add_child(box)
+
+
+## Top bar of the play screen: Back, title and Help, sized and raised like its other buttons.
+func _play_bar(title: String, on_back: Callable) -> HBoxContainer:
+	var bar: HBoxContainer = _top_bar(title, on_back)
+	var pad: Node = bar.get_child(2)
+	bar.remove_child(pad)
+	pad.queue_free()
+	Ui.tactile(bar.get_child(0) as IconButton)
+	bar.add_child(Ui.tactile(Ui.icon_button("help", "How to play", show_help)))
+	return bar
 
 
 func _leave_game() -> void:
@@ -655,7 +680,7 @@ func _show_sheet(content: Control) -> Control:
 	sb.corner_radius_bottom_right = 0
 	panel.add_theme_stylebox_override("panel", sb)
 	var m: MarginContainer = Ui.margin(content, Ui.PAD)
-	m.add_theme_constant_override("margin_bottom", Ui.PAD * 2)
+	m.add_theme_constant_override("margin_bottom", Ui.PAD + _margins.w)
 	panel.add_child(m)
 	col.add_child(panel)
 	shade.add_child(col)

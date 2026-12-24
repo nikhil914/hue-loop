@@ -148,7 +148,6 @@ func _draw() -> void:
 	if game == null:
 		return
 	var b: HueBoard = game.board
-	var font: Font = get_theme_default_font()
 	var board_rect: Rect2 = Rect2(_origin, Vector2(b.w, b.h) * _cell)
 	var ring: Rect2 = board_rect.grow(_belt_off)
 	var frame: StyleBoxFlat = Ui.box(Color("#1d212d"), int(_belt_off * 1.1))
@@ -204,7 +203,7 @@ func _draw() -> void:
 		var fade: float = 1.0
 		if r.charge <= 0:
 			fade = clampf(1.0 - float(r.travelled) / float(b.stop_count()), 0.3, 1.0)
-		HueArt.draw_roller(self, font, at, sz, r.colour, colors[r.colour], r.charge, fade, false)
+		HueArt.draw_roller(self, HueArt.bold_font(), at, sz, r.colour, colors[r.colour], r.charge, fade, false)
 	for p: Dictionary in _parts:
 		draw_circle(p["p"], float(p["r"]), Color(p["c"], clampf(float(p["t"]) * 2.5, 0.0, 1.0)))
 	if _stamp > 0.0 and stamp_text != "":
@@ -212,7 +211,7 @@ func _draw() -> void:
 
 
 func _draw_tile(r: Rect2, col: Color, rad: int) -> void:
-	draw_style_box(Ui.box(col, rad), r)
+	draw_style_box(Ui.scratch(col, rad), r)
 	draw_rect(Rect2(r.position + Vector2(r.size.x * 0.15, r.size.y * 0.1), Vector2(r.size.x * 0.7, r.size.y * 0.1)), Color(1, 1, 1, 0.22 * col.a))
 
 

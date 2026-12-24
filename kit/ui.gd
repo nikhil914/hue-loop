@@ -22,6 +22,12 @@ const FONT_TINY: int = 30
 
 const BUTTON_H: int = 132
 const ICON: int = 132
+## 48 dp on the 1080 px canvas of a 360 dp phone: the smallest play control.
+const TOUCH: int = 144
+## Bottom strip Android keeps for its swipe bar. It is not in the safe area while the app is full screen.
+const GESTURE_DP: float = 24.0
+## How far a play button sinks when pressed.
+const LIP: int = 10
 const RADIUS: int = 28
 const RADIUS_CHIP: int = 16
 const RADIUS_SHEET: int = 40
@@ -33,6 +39,8 @@ const PAD: int = 40
 const FAST: float = 0.12
 const BASE: float = 0.22
 const SLOW: float = 0.4
+
+static var _scratch: StyleBoxFlat
 
 
 static func theme(accent: Color) -> Theme:
@@ -77,6 +85,50 @@ static func box(color: Color, radius: int = RADIUS) -> StyleBoxFlat:
 	sb.content_margin_bottom = PAD * 0.4
 	sb.anti_aliasing = true
 	return sb
+
+
+## One reusable box for _draw() code that runs every frame. Draw it before asking for the next.
+static func scratch(color: Color, radius: int) -> StyleBoxFlat:
+	if _scratch == null:
+		_scratch = StyleBoxFlat.new()
+	_scratch.bg_color = color
+	_scratch.set_corner_radius_all(radius)
+	_scratch.set_border_width_all(0)
+	return _scratch
+
+
+## Page margins (left, top, right, bottom) in canvas units that keep controls off the camera
+## cutout and the swipe bar. window and safe are in screen pixels, gesture is the bottom strip.
+static func safe_margins(window: Vector2, safe: Rect2, canvas: Vector2, gesture: float) -> Vector4i:
+	var edge: Vector4 = Vector4.ZERO
+	if window.x > 0.0 and window.y > 0.0 and safe.size.x > 0.0 and safe.size.y > 0.0:
+		var k: float = canvas.x / window.x
+		edge = Vector4(safe.position.x, safe.position.y, window.x - safe.end.x, maxf(window.y - safe.end.y, gesture)) * k
+	# A cutout never takes more than an eighth of the page; anything larger is a bad reading.
+	edge = edge.clamp(Vector4.ZERO, Vector4(canvas.x, canvas.y, canvas.x, canvas.y) * 0.125)
+	return Vector4i(maxi(PAD, ceili(edge.x)), maxi(PAD, ceili(edge.y) + GAP_S), maxi(PAD, ceili(edge.z)), maxi(PAD, ceili(edge.w)))
+
+
+## Play button: a raised face on a darker lip that sinks when pressed.
+static func tactile(b: IconButton) -> IconButton:
+	b.lip = LIP
+	b.custom_minimum_size = Vector2(TOUCH, TOUCH)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var down: bool = state.ends_with("pressed")
+		var face: Color = PANEL_HI
+		if down:
+			face = PANEL_HI.darkened(0.12)
+		elif state == "hover":
+			face = PANEL_HI.lightened(0.08)
+		elif state == "disabled":
+			face = PANEL
+		var sb: StyleBoxFlat = box(face)
+		sb.border_color = face.darkened(0.35)
+		sb.border_width_bottom = 2 if down else LIP
+		if down:
+			sb.expand_margin_top = 2 - LIP
+		b.add_theme_stylebox_override(state, sb)
+	return b
 
 
 ## Quiet button: panel colour with light text, for secondary actions.

@@ -6,8 +6,10 @@ extends VBoxContainer
 signal finished(won: bool, stars: int, text: String)
 
 const LANE_H: int = 170
-const SLOT: int = 140
-const QUEUE_H: int = 80
+const SLOT: int = Ui.TOUCH
+const QUEUE_H: int = 72
+## Room for two lines, always kept, so a tip or toast never moves the board.
+const MESSAGE_H: int = 92
 const END_DELAY: float = 0.9
 ## A win holds on the cleaned picture before the results sheet; shorter when nothing moves.
 const WIN_DELAY: float = 1.8
@@ -107,6 +109,7 @@ func _build() -> void:
 	hud.add_child(bar_box)
 	belt_label = Ui.label("", Ui.FONT_SMALL, Ui.MUTED)
 	belt_label.custom_minimum_size = Vector2(250, 0)
+	belt_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	hud.add_child(belt_label)
 	add_child(hud)
 
@@ -114,8 +117,13 @@ func _build() -> void:
 	add_child(board)
 
 	message = Ui.label("", Ui.FONT_SMALL, Ui.MUTED)
-	message.custom_minimum_size = Vector2(0, 84)
-	add_child(message)
+	message.max_lines_visible = 2
+	message.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var message_slot: Control = Control.new()
+	message_slot.custom_minimum_size = Vector2(0, MESSAGE_H)
+	message_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	message_slot.add_child(message)
+	add_child(message_slot)
 
 	var tray_row: HBoxContainer = Ui.hbox(Ui.GAP_M)
 	tray_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -158,10 +166,10 @@ func _build() -> void:
 
 	var actions: HBoxContainer = Ui.hbox(Ui.GAP)
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	actions.add_child(Ui.icon_button("restart", "Restart picture", restart))
-	hint_button = Ui.icon_button("hint", "Hint", show_hint)
+	actions.add_child(Ui.tactile(Ui.icon_button("restart", "Restart picture", restart)))
+	hint_button = Ui.tactile(Ui.icon_button("hint", "Hint", show_hint))
 	actions.add_child(hint_button)
-	speed_button = Ui.icon_button("slow", "Belt speed", toggle_speed)
+	speed_button = Ui.tactile(Ui.icon_button("slow", "Belt speed", toggle_speed))
 	actions.add_child(speed_button)
 	add_child(actions)
 
@@ -249,8 +257,12 @@ func _offer_simple() -> void:
 		row.add_child(b)
 	v.add_child(row)
 	box.add_child(v)
-	add_child(box)
-	move_child(box, message.get_index())
+	# Laid over the foot of the board: as a row of its own it would push the board up.
+	board.add_child(box)
+	box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		box.set_offset(side, 0.0)
 	_offer = box
 	yes.grab_focus.call_deferred()
 
@@ -494,6 +506,7 @@ func _refresh() -> void:
 		var b: HueRollerButton = tray_buttons[i]
 		b.roller = game.tray[i] if i < game.tray.size() else null
 		b.pressure = pressure
+		b.waiting = b.roller != null and HueCoach.tray_block(game, i) == HueCoach.Block.BELT_FULL
 		b.last_free = pressure == 1 and i == game.tray.size()
 		b.accessibility_name = "Tray slot %d: %s" % [i + 1, HueCoach.roller_text(b.roller, HueArt.NAMES) if b.roller != null else "empty"]
 	for i: int in lane_buttons.size():
@@ -501,12 +514,14 @@ func _refresh() -> void:
 		var b: HueRollerButton = lane_buttons[i]
 		b.roller = lane.front() if not lane.is_empty() else null
 		b.disabled = lane.is_empty()
+		b.waiting = HueCoach.lane_block(game, i) == HueCoach.Block.BELT_FULL
 		b.accessibility_name = "Lane %d: %s" % [i + 1, HueCoach.roller_text(b.roller, HueArt.NAMES) if b.roller != null else "empty"]
 		b.accessibility_description = "%d more waiting" % maxi(lane.size() - 1, 0)
 		lane_queues[i].rollers = lane
 	hint_button.badge = str(hints_left)
 	hint_button.disabled = hints_left <= 0
 	var fast: bool = Save.flag("fast", false)
+	speed_button.icon_color = Ui.GOLD if fast else Ui.TEXT
 	speed_button.icon_name = "speed" if fast else "slow"
 	speed_button.accessibility_name = "Belt speed: %s" % ("fast" if fast else "normal")
 	speed_button.tooltip_text = speed_button.accessibility_name
