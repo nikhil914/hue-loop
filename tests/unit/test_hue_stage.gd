@@ -23,6 +23,10 @@ func test_mesh_kit_shapes() -> void:
 	assert_eq((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).size(), (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
 	assert_true(MeshKit.rounded_box(Vector3(0.9, 0.22, 0.9), 0.1, 2, true) == box, "meshes are shared")
 	assert_between(MeshKit.triangle_count(MeshKit.chamfer_cylinder(0.27, 0.92, 0.07, 18)), 100, 400)
+	for level: String in HueStage3D.DETAIL:
+		var d: Array = HueStage3D.DETAIL[level]
+		var cost: int = MeshKit.triangle_count(MeshKit.tile(0.9, 0.22, int(d[0]), int(d[1])))
+		assert_between(cost, 30, 90, "%s tile stays cheap" % level)
 	for name: String in HueArt.SYMBOLS:
 		assert_gt(MeshKit.triangle_count(MeshKit.symbol(name)), 0, name)
 
@@ -57,6 +61,32 @@ func test_front_tile_never_hides_the_one_behind() -> void:
 			var behind: Vector2 = s.cell_rect(Vector2i(x, y)).get_center()
 			var front: Rect2 = s.tile_screen_rect(Vector2i(x, y + 1))
 			assert_false(front.has_point(behind), "cell %d,%d visible" % [x, y])
+
+
+func test_tile_shade_runs_from_dark_foot_to_bright_top() -> void:
+	var arrays: Array = MeshKit.tile(0.9, 0.22, 3, 2).surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var foot: float = 0.0
+	var top: float = 1.0
+	for i: int in verts.size():
+		if verts[i].y < -0.1:
+			foot = maxf(foot, cols[i].r)
+		elif verts[i].y > 0.109:
+			top = minf(top, cols[i].r)
+	assert_gt(top, foot + 0.3)
+
+
+func test_rollers_follow_the_belt_round_corners() -> void:
+	var s: HueStage3D = _stage(HueStage3D, 0)
+	await get_tree().process_frame
+	var b: HueBoard = s.game.board
+	for stop: int in b.stop_count():
+		assert_almost_eq(s.ride_point(stop, 0.0), s.stop_world(stop), Vector3.ONE * 0.001)
+		assert_almost_eq(s.ride_point(stop, 1.0), s.stop_world(stop + 1), Vector3.ONE * 0.001)
+		var mid: Vector3 = s.ride_point(stop, 0.5)
+		var clear: float = maxf(absf(mid.x) - b.w * 0.5, absf(mid.z) - b.h * 0.5)
+		assert_gt(clear, 0.45, "stop %d stays off the picture" % stop)
 
 
 func test_busiest_board_stays_in_budget() -> void:

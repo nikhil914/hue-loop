@@ -8,13 +8,17 @@ const PITCH_DEG: float = 62.0
 const TILE_SIZE: float = 0.9
 const TILE_H: float = 0.22
 const BASE_TOP: float = 0.1
-const BELT_OFF: float = 0.78
-const BELT_W: float = 0.6
+const BELT_OFF: float = 0.8
+const BELT_W: float = 0.66
 const BELT_Y: float = 0.06
-const CORNER_R: float = 0.42
-const ROLLER_R: float = 0.27
-const SLEEVE_L: float = 0.92
-const MAX_RINGS: int = 12
+const CORNER_R: float = 0.44
+## Bench edge, measured from the belt centre line, and the height of the rims that sink the belt.
+const BENCH_EDGE: float = 0.5
+const RIM_TOP: float = 0.13
+const ROLLER_R: float = 0.29
+const SLEEVE_L: float = 0.86
+## The handle leans up out of the belt, so it never leaves the frame at the sides.
+const HANDLE_TILT: float = -0.95
 const POPS: int = 32
 const PARTS: int = 64
 const DROPS: int = 8
@@ -29,6 +33,12 @@ const QUALITY: Dictionary = {
 	"balanced": [false, Viewport.MSAA_2X, 0.85, 0.7, true],
 	"saver": [false, Viewport.MSAA_DISABLED, 0.7, 0.4, false],
 }
+## Mesh detail per level: tile corner segments, tile bevel rings, round sides, box bevel segments.
+const DETAIL: Dictionary = {
+	"high": [2, 2, 18, 2],
+	"balanced": [2, 1, 14, 1],
+	"saver": [1, 1, 10, 1],
+}
 const BELT_SHADER: String = """
 shader_type spatial;
 render_mode cull_disabled;
@@ -36,11 +46,13 @@ uniform float offset = 0.0;
 uniform vec4 belt_color : source_color;
 uniform vec4 edge_color : source_color;
 void fragment() {
-	float v = fract(UV.x - offset);
-	float groove = smoothstep(0.0, 0.06, v) * smoothstep(0.34, 0.28, v);
-	float edge = smoothstep(0.42, 0.5, abs(UV.y - 0.5));
-	vec3 c = mix(belt_color.rgb * 0.62, belt_color.rgb * 1.18, groove);
-	ALBEDO = mix(c, edge_color.rgb, edge) * COLOR.rgb;
+	// One chevron per stop, pointing the way the belt runs, on a tread that darkens into its rims.
+	float side = abs(UV.y - 0.5) * 2.0;
+	float v = fract(UV.x + side * 0.26 - offset);
+	float mark = smoothstep(0.0, 0.05, v) * smoothstep(0.24, 0.19, v) * smoothstep(0.74, 0.66, side);
+	float seam = smoothstep(0.8, 0.83, side) * smoothstep(0.93, 0.9, side);
+	vec3 c = mix(belt_color.rgb, edge_color.rgb, max(mark, seam * 0.7));
+	ALBEDO = c * mix(1.0, 0.45, smoothstep(0.7, 1.0, side)) * COLOR.rgb;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.25;
 }
@@ -51,7 +63,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 void fragment() {
 	float d = length(UV - vec2(0.5)) * 2.0;
 	ALBEDO = vec3(0.0);
-	ALPHA = (1.0 - smoothstep(0.35, 1.0, d)) * 0.5 * COLOR.a;
+	ALPHA = (1.0 - smoothstep(0.3, 1.0, d)) * 0.62 * COLOR.a;
 }
 """
 const GLOSS_SHADER: String = """
@@ -102,7 +114,6 @@ var _symbols: Array[MultiMesh] = []
 var _drums: MultiMesh
 var _sleeves: MultiMesh
 var _handles: MultiMesh
-var _rings: MultiMesh
 var _blobs: MultiMesh
 var _aims: MultiMesh
 var _targets: MultiMesh
@@ -129,6 +140,7 @@ var _sym_count: PackedInt32Array = PackedInt32Array()
 var _initial: PackedInt32Array = PackedInt32Array()
 var _tile_colors: PackedColorArray = PackedColorArray()
 var _style: Dictionary = {}
+var _detail: Array = DETAIL["high"]
 var _particle_share: float = 1.0
 var _idle: bool = true
 var _belt_offset: float = 0.0
@@ -161,6 +173,7 @@ func _ready() -> void:
 	_style = HueLooks.style(looks)
 	clock.reduce_motion = reduce_motion
 	var q: Array = QUALITY.get(quality, QUALITY["high"])
+	_detail = DETAIL.get(quality, DETAIL["high"])
 	_particle_share = float(q[3])
 	_idle = bool(q[4]) and not reduce_motion
 	_make_materials()
@@ -253,7 +266,9 @@ func _build_world(shadows: bool) -> void:
 	_sun.shadow_enabled = shadows
 	_sun.shadow_opacity = 0.68
 	_sun.shadow_blur = 1.5
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.shadow_bias = 0.16
+	_sun.shadow_normal_bias = 1.6
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun.directional_shadow_max_distance = 40.0
 	_view.add_child(_sun)
 	_cam = Camera3D.new()
@@ -274,11 +289,14 @@ func _build_world(shadows: bool) -> void:
 	_cam.add_child(_backdrop)
 	_board = Node3D.new()
 	_view.add_child(_board)
+	# The bench and slab catch shadows; drawing them into the shadow map would add nothing.
 	_bench = _mesh_node(_m_vc, _view)
+	_bench.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_slab = _mesh_node(_m_vc, _board)
+	_slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_belt = _mesh_node(_m_belt, _view)
 	_arrow = _mesh_node(_m_vc, _view)
-	_arrow.mesh = MeshKit.extruded("arrow", PackedVector2Array([Vector2(-0.2, -0.24), Vector2(0.22, 0.0), Vector2(-0.2, 0.24)]), 0.05)
+	_arrow.mesh = MeshKit.extruded("arrow", PackedVector2Array([Vector2(-0.18, -0.22), Vector2(0.2, 0.0), Vector2(-0.18, 0.22)]), 0.05)
 	_gloss = _mesh_node(_m_gloss, _board)
 	var plane: PlaneMesh = PlaneMesh.new()
 	plane.size = Vector2(1, 1)
@@ -320,15 +338,13 @@ static func _hidden() -> Transform3D:
 func _build_pools() -> void:
 	var slots: int = 6
 	# Moving pieces get blob shadows; only the still board casts real ones.
-	_sleeves = _multi(MeshKit.chamfer_cylinder(ROLLER_R, SLEEVE_L, 0.07, 18), slots, _m_sleeve, _view, false)
-	_handles = _multi(MeshKit.roller_handle(), slots, _m_vc, _view, false)
-	_rings = _multi(MeshKit.chamfer_cylinder(ROLLER_R + 0.02, 0.035, 0.01, 18), slots * MAX_RINGS, _m_vc, _view, false)
+	var sides: int = int(_detail[2])
+	_sleeves = _multi(MeshKit.sleeve(ROLLER_R, SLEEVE_L, sides, int(_style["sleeve_bands"]) * 2), slots, _m_sleeve, _view, false)
+	_handles = _multi(MeshKit.roller_frame(SLEEVE_L, mini(sides, 12)), slots, _m_vc, _view, false)
 	_blobs = _multi(_flat_quad(), slots + DROPS, _m_blob, _view, false)
-	var line: BoxMesh = BoxMesh.new()
-	line.size = Vector3.ONE
-	_aims = _multi(line, slots, _m_fx, _view, false)
+	_aims = _multi(MeshKit.beam(), slots, _m_fx, _view, false)
 	_targets = _multi(MeshKit.ring(0.4, 0.5, 24), slots, _m_fx, _view, false)
-	_pops = _multi(MeshKit.rounded_box(Vector3(TILE_SIZE, TILE_H, TILE_SIZE), 0.1, 1, true), POPS, _m_tile, _view, false)
+	_pops = _multi(_tile_mesh(), POPS, _m_tile, _view, false)
 	var dot: SphereMesh = SphereMesh.new()
 	dot.radius = 0.5
 	dot.height = 1.0
@@ -336,7 +352,7 @@ func _build_pools() -> void:
 	dot.rings = 3
 	_parts = _multi(dot, PARTS, _m_fx, _view, false)
 	_drops = _multi(_pin_mesh(), DROPS, _m_vc, _view, false)
-	_drums = _multi(MeshKit.chamfer_cylinder(0.2, 0.3, 0.05, 16), 4, _m_vc, _view, false)
+	_drums = _multi(MeshKit.chamfer_cylinder(0.17, 0.2, 0.06, mini(sides, 14)), 4, _m_vc, _view, false)
 	for i: int in POPS:
 		_pop_cell.append(Vector2i.ZERO)
 	_pop_col.resize(POPS)
@@ -374,8 +390,50 @@ func _flat_quad() -> PlaneMesh:
 	return p
 
 
+func _tile_mesh() -> ArrayMesh:
+	return MeshKit.tile(TILE_SIZE, TILE_H, int(_detail[0]), int(_detail[1]))
+
+
 func _pin_mesh() -> ArrayMesh:
-	return MeshKit.chamfer_cylinder(0.13, 0.12, 0.04, 12)
+	return MeshKit.chamfer_cylinder(0.15, 0.12, 0.05, mini(int(_detail[2]), 12))
+
+
+## Wooden bench with raised rims either side of the belt and a peg at every stop, in one mesh.
+## Shades are relative to the bench tint, so the pegs can be the brightest part.
+func _bench_mesh(ex: float, ez: float) -> ArrayMesh:
+	var seg: int = int(_detail[3])
+	var floor_wood: Color = Color(0.5, 0.5, 0.5)
+	var rim_wood: Color = Color(0.8, 0.8, 0.8)
+	var parts: Array[Array] = [
+		[MeshKit.rounded_box(Vector3((ex + BENCH_EDGE) * 2.0, 0.3, (ez + BENCH_EDGE) * 2.0), 0.12, seg, true), Transform3D(Basis.IDENTITY, Vector3(0, -0.17, 0)), floor_wood],
+	]
+	var hw: float = BELT_W * 0.5
+	var inner: float = BELT_OFF - hw - 0.02
+	var slab: float = 0.18
+	for outer: bool in [true, false]:
+		# Each rim is four rails: the long pair covers the corners.
+		var a: float = hw + 0.02 if outer else slab - BELT_OFF
+		var b: float = BENCH_EDGE if outer else inner - BELT_OFF
+		var mid: float = (a + b) * 0.5
+		var wide: float = b - a
+		for sgn: float in [-1.0, 1.0]:
+			parts.append([MeshKit.rounded_box(Vector3((ex + b) * 2.0, 0.2, wide), 0.05, seg, true), Transform3D(Basis.IDENTITY, Vector3(0, RIM_TOP - 0.1, sgn * (ez + mid))), rim_wood])
+			parts.append([MeshKit.rounded_box(Vector3(wide, 0.2, (ez + a) * 2.0), 0.05, seg, true), Transform3D(Basis.IDENTITY, Vector3(sgn * (ex + mid), RIM_TOP - 0.1, 0)), rim_wood])
+	var peg: ArrayMesh = MeshKit.extruded("peg", PackedVector2Array([Vector2(-0.08, -0.035), Vector2(0.08, -0.035), Vector2(0.08, 0.035), Vector2(-0.08, 0.035)]), 0.04)
+	for stop: int in 2 * _w + 2 * _h:
+		var t: Vector3 = stop_tangent(stop)
+		var at: Vector3 = stop_world(stop) + t.cross(Vector3.DOWN) * (BELT_OFF - (slab + inner) * 0.5)
+		parts.append([peg, Transform3D(_side_basis(stop), Vector3(at.x, RIM_TOP, at.z)), Color.WHITE])
+	return MeshKit.merged(parts)
+
+
+## Board slab with a shallow socket under every cell, so cleared cells still read as the picture.
+func _slab_mesh() -> ArrayMesh:
+	var parts: Array[Array] = [[MeshKit.rounded_box(Vector3(_w + 0.36, 0.26, _h + 0.36), 0.1, int(_detail[3]), true), Transform3D.IDENTITY, Color.WHITE]]
+	for y: int in _h:
+		for x: int in _w:
+			parts.append([MeshKit.patch(), Transform3D(Basis.from_scale(Vector3(0.88, 1.0, 0.88)), Vector3(x + 0.5 - _w * 0.5, 0.134, y + 0.5 - _h * 0.5)), Color(0.78, 0.78, 0.79)])
+	return MeshKit.merged(parts)
 
 
 ## Rebuilds everything that depends on the board size.
@@ -396,12 +454,11 @@ func _rebuild_board() -> void:
 		_tile_colors.append(HueLooks.lifted(c, lift))
 	var ex: float = _w * 0.5 + BELT_OFF
 	var ez: float = _h * 0.5 + BELT_OFF
-	_bench.mesh = MeshKit.rounded_box(Vector3(ex * 2.0 + 1.0, 0.24, ez * 2.0 + 1.0), 0.18, 2)
-	_bench.position = Vector3(0, -0.14, 0)
-	_bench.material_override = _tinted(_style["bench"])
-	_slab.mesh = MeshKit.rounded_box(Vector3(_w + 0.36, 0.26, _h + 0.36), 0.1, 2)
+	_bench.mesh = _bench_mesh(ex, ez)
+	_bench.material_override = _tinted((_style["bench"] as Color).lightened(0.22))
+	_slab.mesh = _slab_mesh()
 	_slab.position = Vector3(0, BASE_TOP - 0.13, 0)
-	_slab.material_override = _tinted(HueLooks.BASE)
+	_slab.material_override = _tinted(HueLooks.BASE.lightened(0.08))
 	_belt.mesh = _belt_mesh(ex, ez)
 	_belt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var start: Vector3 = stop_world(0) + Vector3(-0.95, 0.02, 0)
@@ -410,15 +467,15 @@ func _rebuild_board() -> void:
 	var corners: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 	for i: int in 4:
 		var c: Vector2 = corners[i]
-		_drums.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(c.x * (ex - CORNER_R), 0.12, c.y * (ez - CORNER_R))))
-		_drums.set_instance_color(i, Color("#8e95a3"))
+		_drums.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(c.x * (ex - CORNER_R), 0.1, c.y * (ez - CORNER_R))))
+		_drums.set_instance_color(i, Color("#b4bac8"))
 	if _tiles != null:
 		(_tiles.get_meta("node") as Node).queue_free()
 		(_pinheads.get_meta("node") as Node).queue_free()
 		for mm: MultiMesh in _symbols:
 			(mm.get_meta("node") as Node).queue_free()
 	_symbols.clear()
-	_tiles = _board_multi(MeshKit.rounded_box(Vector3(TILE_SIZE, TILE_H, TILE_SIZE), 0.1, 1, true), _m_tile, true)
+	_tiles = _board_multi(_tile_mesh(), _m_tile, true)
 	_pinheads = _board_multi(_pin_mesh(), _m_vc, false)
 	if symbols_on_tiles:
 		for name: String in HueArt.SYMBOLS:
@@ -508,12 +565,12 @@ func _layout() -> void:
 	# every renderer, with no dependence on 3D resolution scaling support.
 	var scale: float = float(QUALITY.get(quality, QUALITY["high"])[2])
 	_view.size = Vector2i(maxi(2, int(size.x * scale)), maxi(2, int(size.y * scale)))
-	var ex: float = _w * 0.5 + BELT_OFF + BELT_W * 0.5 + 0.15
-	var ez: float = _h * 0.5 + BELT_OFF + BELT_W * 0.5 + 0.15
+	var ex: float = _w * 0.5 + BELT_OFF + BENCH_EDGE
+	var ez: float = _h * 0.5 + BELT_OFF + BENCH_EDGE
 	var p: float = deg_to_rad(PITCH_DEG)
 	var vert: float = 2.0 * ez * sin(p) + 0.9 * cos(p)
 	var aspect: float = size.x / size.y
-	_cam.size = maxf(2.0 * ex, vert * aspect) * 1.03
+	_cam.size = maxf(2.0 * ex, vert * aspect) * 1.015
 	var target: Vector3 = Vector3(0, 0.12, 0.08)
 	_cam.position = target + Vector3(0, sin(p), cos(p)) * 20.0
 	var view_h: float = _cam.size / aspect
@@ -533,6 +590,17 @@ func stop_world(stop: int) -> Vector3:
 	if s < 2 * _w + _h:
 		return Vector3(ox + (_w - 1 - (s - _w - _h)) + 0.5, BELT_Y, oz - BELT_OFF)
 	return Vector3(ox - BELT_OFF, BELT_Y, oz + (s - 2 * _w - _h) + 0.5)
+
+
+## Point between a stop and the next one. Round a corner it follows the belt instead of cutting
+## across the frame.
+func ride_point(stop: int, f: float) -> Vector3:
+	var a: Vector3 = stop_world(stop)
+	var b: Vector3 = stop_world(stop + 1)
+	if stop_tangent(stop) == stop_tangent(stop + 1):
+		return a.lerp(b, f)
+	var corner: Vector3 = Vector3(b.x, a.y, a.z) if absf(stop_tangent(stop).x) > 0.5 else Vector3(a.x, a.y, b.z)
+	return a.lerp(corner, f).lerp(corner.lerp(b, f), f)
 
 
 ## Direction of travel at a stop: right, up the screen, left, down the screen.
@@ -808,7 +876,6 @@ func _initial_colour(k: int) -> int:
 func _update_rollers(delta: float) -> void:
 	var belt: Array[HueGame.Roller] = game.belt
 	var slots: int = _labels.size()
-	var nr: int = 0
 	var na: int = 0
 	var nb: int = 0
 	var playing: bool = game.state == HueGame.State.PLAYING
@@ -819,7 +886,7 @@ func _update_rollers(delta: float) -> void:
 			continue
 		nb = i + 1
 		var r: HueGame.Roller = belt[i]
-		var p: Vector3 = stop_world(r.stop).lerp(stop_world(r.stop + 1), f)
+		var p: Vector3 = ride_point(r.stop, f)
 		var basis: Basis = _side_basis(r.stop).slerp(_side_basis(r.stop + 1), f)
 		var bob: float = 0.0 if reduce_motion else 0.025 * sin(_t * 9.0 + i * 1.7)
 		var sq: float = 0.0
@@ -838,33 +905,26 @@ func _update_rollers(delta: float) -> void:
 		var s: Vector3 = Vector3(1.0 - 0.15 * sq, 1.0 + 0.12 * sq, 1.0 - 0.15 * sq) * k
 		_sleeves.set_instance_transform(i, Transform3D(lay.scaled_local(s), centre))
 		_sleeves.set_instance_color(i, col)
-		_handles.set_instance_transform(i, Transform3D(basis * Basis(Vector3.RIGHT, -0.35), centre))
-		_blobs.set_instance_transform(i, Transform3D(basis.scaled_local(Vector3(1.05, 1.0, 0.6) * k), Vector3(p.x, BELT_Y + 0.012, p.z)))
+		_handles.set_instance_transform(i, Transform3D((basis * Basis(Vector3.RIGHT, HANDLE_TILT)).scaled_local(Vector3.ONE * k), centre))
+		_blobs.set_instance_transform(i, Transform3D(basis.scaled_local(Vector3(1.3, 1.0, 0.95) * k), Vector3(p.x, BELT_Y + 0.012, p.z)))
 		_blobs.set_instance_color(i, Color(1, 1, 1, 1.0 - bob * 4.0))
-		var ink: Color = col.darkened(0.4)
-		for ring: int in mini(r.charge, MAX_RINGS):
-			var along: float = -SLEEVE_L * 0.42 + (ring + 0.5) * SLEEVE_L * 0.84 / float(mini(r.charge, MAX_RINGS))
-			_rings.set_instance_transform(nr, Transform3D(lay.scaled_local(s), centre + basis.x * along * s.y))
-			_rings.set_instance_color(nr, ink)
-			nr += 1
 		var l: Label3D = _labels[i]
 		l.visible = not empty
 		if _label_charge[i] != r.charge:
 			_label_charge[i] = r.charge
 			l.text = str(r.charge)
-		l.position = centre + Vector3(0, ROLLER_R + 0.3, 0)
+		l.position = centre + Vector3(0, ROLLER_R, 0)
 		var t: Vector2i = game.board.first_visible(r.stop)
 		if aim_lines and playing and r.charge > 0 and t.x >= 0 and game.board.at(t) == r.colour:
 			var a: Vector3 = Vector3(p.x, BASE_TOP + TILE_H + 0.1, p.z)
 			var bpt: Vector3 = cell_world(t, BASE_TOP + TILE_H + 0.1)
 			var d: Vector3 = bpt - a
-			var side: Vector3 = d.normalized().cross(Vector3.UP) * 0.11
-			_aims.set_instance_transform(na, Transform3D(Basis(d, Vector3(0, 0.02, 0), side), (a + bpt) * 0.5))
+			var side: Vector3 = d.normalized().cross(Vector3.UP) * 0.13
+			_aims.set_instance_transform(na, Transform3D(Basis(d, Vector3.UP, side), (a + bpt) * 0.5))
 			_aims.set_instance_color(na, Color(_tile_colors[r.colour], 0.45))
 			_targets.set_instance_transform(na, Transform3D(Basis.IDENTITY, bpt + Vector3(0, 0.02, 0)))
 			_targets.set_instance_color(na, Color(_tile_colors[r.colour], 0.95))
 			na += 1
-	_show(_rings, nr)
 	_show(_aims, na)
 	_show(_targets, na)
 	_show(_sleeves, nb)

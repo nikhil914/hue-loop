@@ -1,6 +1,6 @@
 class_name MeshKit
 extends RefCounted
-## Meshes built in code and shared: bevelled boxes, chamfered cylinders, rings, flat symbols.
+## Meshes built in code and shared: tiles, bevelled boxes, sleeves, cylinders, rings, flat symbols.
 ## Vertex colour carries a painted occlusion (darker low down), so one material serves many colours.
 
 ## Triangle orders for a quad: Godot treats clockwise as the front face.
@@ -249,31 +249,186 @@ static func _ring_slab(inner: float, outer: float, height: float) -> ArrayMesh:
 	return mesh
 
 
-## Paint roller handle: a steel rod out from the sleeve and a wooden grip, pointing along +Z.
-static func roller_handle() -> ArrayMesh:
-	if _cache.has("handle"):
-		return _cache["handle"]
+## Picture tile: a rounded square with a straight skirt, a chamfer and a flat top. Bottom left open.
+## The painted shade runs from a dark foot to a bright rim, and the front face sits a little
+## darker than the sides. corner is segments per corner, bevel is rings in the chamfer.
+static func tile(width: float, height: float, corner: int, bevel: int) -> ArrayMesh:
+	var key: String = "tile%.3f|%.3f|%d|%d" % [width, height, corner, bevel]
+	if _cache.has(key):
+		return _cache[key]
+	var half: float = width * 0.5
+	var radius: float = width * 0.15
+	var cut: float = width * 0.085
+	# Rings from the foot up: inset, y, outward part of the normal, upward part, shade.
+	var rings: Array[PackedFloat32Array] = [
+		PackedFloat32Array([0.0, -height * 0.5, 1.0, 0.0, 0.5]),
+		PackedFloat32Array([0.0, height * 0.5 - cut, 1.0, 0.0, 0.8]),
+	]
+	for k: int in bevel + 1:
+		var a: float = PI * 0.5 * float(k) / bevel
+		var lean: float = lerpf(PI * 0.2, PI * 0.4, float(k) / bevel)
+		rings.append(PackedFloat32Array([cut * (1.0 - cos(a)), height * 0.5 - cut * (1.0 - sin(a)), cos(lean), sin(lean), lerpf(0.88, 1.0, float(k) / bevel)]))
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rod: ArrayMesh = chamfer_cylinder(0.035, 0.34, 0.01, 8)
-	var grip: ArrayMesh = chamfer_cylinder(0.085, 0.3, 0.04, 12)
-	var lay: Basis = Basis(Vector3.RIGHT, PI * 0.5)
-	st.append_from(rod, 0, Transform3D(lay, Vector3(0, 0, 0.3)))
-	st.append_from(grip, 0, Transform3D(lay, Vector3(0, 0, 0.6)))
+	var dirs: PackedVector2Array = PackedVector2Array()
+	var mids: PackedVector2Array = PackedVector2Array()
+	for q: int in 4:
+		var centre: Vector2 = Vector2(1, 1).rotated(PI * 0.5 * q) * (half - radius)
+		for s: int in corner + 1:
+			dirs.append(Vector2.RIGHT.rotated(PI * 0.5 * (q + float(s) / corner)))
+			mids.append(centre)
+	var n: int = dirs.size()
+	for r: int in rings.size() - 1:
+		for i: int in n:
+			var pts: Array[Vector3] = []
+			var nrs: Array[Vector3] = []
+			var cols: Array[Color] = []
+			for at: Vector2i in [Vector2i(r, i), Vector2i(r + 1, i), Vector2i(r + 1, (i + 1) % n), Vector2i(r, (i + 1) % n)]:
+				var ring_at: PackedFloat32Array = rings[at.x]
+				var d: Vector2 = dirs[at.y]
+				var p: Vector2 = mids[at.y] + d * (radius - ring_at[0])
+				var face: float = 1.0 - 0.14 * maxf(0.0, d.y) * (1.0 - ring_at[3])
+				pts.append(Vector3(p.x, ring_at[1], p.y))
+				nrs.append(Vector3(d.x * ring_at[2], ring_at[3], d.y * ring_at[2]))
+				cols.append(_grey(ring_at[4] * face))
+			add_tri(st, pts, nrs, cols, 0, 1, 2)
+			add_tri(st, pts, nrs, cols, 0, 2, 3)
+	var top: float = height * 0.5
+	var up: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP]
+	var flat: Array[Color] = [_grey(0.97), _grey(0.97), _grey(0.97)]
+	for i: int in range(1, n - 1):
+		var cap: Array[Vector3] = []
+		for k: int in [0, i, i + 1]:
+			var p: Vector2 = mids[k] + dirs[k] * (radius - cut)
+			cap.append(Vector3(p.x, top, p.y))
+		add_tri(st, cap, up, flat, 0, 1, 2)
 	var mesh: ArrayMesh = st.commit()
-	# Recolour: steel rod grey, grip wood.
-	var arrays: Array = mesh.surface_get_arrays(0)
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	for i: int in verts.size():
-		var base: Color = Color("#b9bec9") if verts[i].z < 0.46 else Color("#c08a55")
-		cols[i] = base * cols[i].r
-		cols[i].a = 1.0
-	arrays[Mesh.ARRAY_COLOR] = cols
-	var out: ArrayMesh = ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_cache["handle"] = out
-	return out
+	_cache[key] = mesh
+	return mesh
+
+
+## Paint sleeve along Y, meant to lie with +X up: bright on top, shaded underneath, with
+## dark rolled ends. bands cuts shallow rings into the barrel for the different sleeve looks.
+static func sleeve(radius: float, length: float, sides: int, bands: int) -> ArrayMesh:
+	var key: String = "sleeve%.3f|%.3f|%d|%d" % [radius, length, sides, bands]
+	if _cache.has(key):
+		return _cache[key]
+	var h: float = length * 0.5
+	var c: float = radius * 0.3
+	# Profile: radius, y, radial part of the normal, y part, shade.
+	var prof: Array[PackedFloat32Array] = [
+		PackedFloat32Array([radius * 0.45, -h, 0.0, -1.0, 0.5]), PackedFloat32Array([radius - c, -h, 0.0, -1.0, 0.5]),
+		PackedFloat32Array([radius - c, -h, 0.5, -0.87, 0.66]), PackedFloat32Array([radius, -h + c, 0.95, -0.3, 0.92]),
+		PackedFloat32Array([radius, -h + c, 1.0, 0.0, 1.0]),
+	]
+	var span: float = (h - c) * 2.0
+	for b: int in bands:
+		var y: float = -h + c + span * (b + 1.0) / (bands + 1.0)
+		var w: float = span * 0.045
+		for part: Vector2 in [Vector2(-w, 1.0), Vector2(-w * 0.4, 0.66), Vector2(w * 0.4, 0.66), Vector2(w, 1.0)]:
+			prof.append(PackedFloat32Array([radius * (0.95 if part.y < 1.0 else 1.0), y + part.x, 1.0, 0.0, part.y]))
+	prof.append_array([
+		PackedFloat32Array([radius, h - c, 1.0, 0.0, 1.0]),
+		PackedFloat32Array([radius, h - c, 0.95, 0.3, 0.92]), PackedFloat32Array([radius - c, h, 0.5, 0.87, 0.66]),
+		PackedFloat32Array([radius - c, h, 0.0, 1.0, 0.5]), PackedFloat32Array([radius * 0.45, h, 0.0, 1.0, 0.5]),
+	])
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k: int in prof.size() - 1:
+		for s: int in sides:
+			var pts: Array[Vector3] = []
+			var nrs: Array[Vector3] = []
+			var cols: Array[Color] = []
+			for at: Vector2i in [Vector2i(k, s), Vector2i(k + 1, s), Vector2i(k + 1, s + 1), Vector2i(k, s + 1)]:
+				var p: PackedFloat32Array = prof[at.x]
+				var a: float = TAU * at.y / sides
+				pts.append(Vector3(cos(a) * p[0], p[1], sin(a) * p[0]))
+				nrs.append(Vector3(cos(a) * p[2], p[3], sin(a) * p[2]).normalized())
+				cols.append(_grey(p[4] * lerpf(0.62, 1.0, smoothstep(-0.9, 0.5, cos(a)))))
+			add_tri(st, pts, nrs, cols, 0, 1, 2)
+			add_tri(st, pts, nrs, cols, 0, 2, 3)
+	var mesh: ArrayMesh = st.commit()
+	_cache[key] = mesh
+	return mesh
+
+
+## Steel and wood of a paint roller: two collars on the sleeve's ends (along X), the bent frame
+## and the grip, pointing along +Z. sleeve_l is the length of the sleeve it holds.
+static func roller_frame(sleeve_l: float, sides: int) -> ArrayMesh:
+	var key: String = "frame%.3f|%d" % [sleeve_l, sides]
+	if _cache.has(key):
+		return _cache[key]
+	var steel: Color = Color("#d3d8e2")
+	var wood: Color = Color("#d09a63")
+	var along_x: Basis = Basis(Vector3.BACK, PI * 0.5)
+	var along_z: Basis = Basis(Vector3.RIGHT, PI * 0.5)
+	var collar: ArrayMesh = chamfer_cylinder(0.15, 0.07, 0.03, sides)
+	var end: float = sleeve_l * 0.5 + 0.02
+	var parts: Array[Array] = [
+		[collar, Transform3D(along_x, Vector3(-end, 0, 0)), steel],
+		[collar, Transform3D(along_x, Vector3(end, 0, 0)), steel],
+		[chamfer_cylinder(0.04, 0.3, 0.012, 6), Transform3D(along_z, Vector3(0, 0, 0.36)), steel],
+		[chamfer_cylinder(0.1, 0.28, 0.045, sides), Transform3D(along_z, Vector3(0, 0, 0.58)), wood],
+	]
+	var mesh: ArrayMesh = merged(parts)
+	_cache[key] = mesh
+	return mesh
+
+
+## One mesh from parts [mesh, transform, tint], so a whole assembly costs one draw call.
+static func merged(parts: Array[Array]) -> ArrayMesh:
+	var verts: PackedVector3Array = PackedVector3Array()
+	var norms: PackedVector3Array = PackedVector3Array()
+	var cols: PackedColorArray = PackedColorArray()
+	for part: Array in parts:
+		var arrays: Array = (part[0] as ArrayMesh).surface_get_arrays(0)
+		var xf: Transform3D = part[1]
+		var tint: Color = part[2]
+		verts.append_array(xf * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		for n: Vector3 in arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array:
+			norms.append((xf.basis * n).normalized())
+		for c: Color in arrays[Mesh.ARRAY_COLOR] as PackedColorArray:
+			cols.append(Color(tint.r * c.r, tint.g * c.g, tint.b * c.b))
+	var out: Array = []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = norms
+	out[Mesh.ARRAY_COLOR] = cols
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return mesh
+
+
+## Flat square facing up, one unit wide.
+static func patch() -> ArrayMesh:
+	if _cache.has("patch"):
+		return _cache["patch"]
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	add_quad(st, [Vector3(-0.5, 0, -0.5), Vector3(0.5, 0, -0.5), Vector3(0.5, 0, 0.5), Vector3(-0.5, 0, 0.5)], [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Vector3.UP, Color.WHITE)
+	var mesh: ArrayMesh = st.commit()
+	_cache["patch"] = mesh
+	return mesh
+
+
+## Aim guide one unit long on X, pointing to +X: a slim wedge that fades in towards its target.
+static func beam() -> ArrayMesh:
+	if _cache.has("beam"):
+		return _cache["beam"]
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts: Array[Vector3] = [Vector3(-0.5, 0, -0.5), Vector3(0.5, 0, -0.28), Vector3(0.5, 0, 0.28), Vector3(-0.5, 0, 0.5)]
+	var up: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]
+	var cols: Array[Color] = [Color(1, 1, 1, 0.3), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0.3)]
+	add_tri(st, pts, up, cols, 0, 1, 2)
+	add_tri(st, pts, up, cols, 0, 2, 3)
+	var mesh: ArrayMesh = st.commit()
+	_cache["beam"] = mesh
+	return mesh
+
+
+static func _grey(k: float) -> Color:
+	return Color(k, k, k)
 
 
 static func triangle_count(mesh: Mesh) -> int:
