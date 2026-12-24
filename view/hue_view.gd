@@ -8,7 +8,10 @@ signal finished(won: bool, stars: int, text: String)
 const LANE_H: int = 170
 const SLOT: int = 140
 const QUEUE_H: int = 80
-const END_DELAY: float = 1.1
+const END_DELAY: float = 0.9
+## A win holds on the cleaned picture before the results sheet; shorter when nothing moves.
+const WIN_DELAY: float = 1.8
+const WIN_DELAY_CALM: float = 1.1
 const TOAST_TIME: float = 2.6
 const TIP_TIME: float = 7.0
 const HINTS_PER_TRY: int = 3
@@ -197,6 +200,7 @@ func _make_stage() -> HueStage:
 	s.symbols_on_tiles = Save.flag("symbols", false)
 	s.aim_lines = Save.flag("aim", true)
 	s.reduce_motion = _reduce
+	s.fast = Save.flag("fast", false)
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.focus_mode = Control.FOCUS_NONE
@@ -313,6 +317,7 @@ func _do_step() -> void:
 		_overflow = HueCoach.overflow_roller(belt_before, game)
 		return
 	if game.tray.size() > tray_before:
+		tray_buttons[game.tray.size() - 1].park()
 		var pressure: int = HueCoach.tray_pressure(game)
 		Sfx.play("warn" if pressure > 0 else "pop")
 		if pressure > 0:
@@ -383,7 +388,7 @@ func _try_lane(i: int) -> void:
 	_charges.clear()
 	_charges[r] = r.charge
 	game.launch_lane(i)
-	_launched(lane_buttons[i], cells)
+	_launched(lane_buttons[i], r, cells)
 
 
 func _try_tray(i: int) -> void:
@@ -398,14 +403,14 @@ func _try_tray(i: int) -> void:
 	_charges.clear()
 	_charges[r] = r.charge
 	game.launch_tray(i)
-	_launched(tray_buttons[i], cells)
+	_launched(tray_buttons[i], r, cells)
 
 
-func _launched(b: HueRollerButton, cells: PackedInt32Array) -> void:
+func _launched(b: HueRollerButton, r: HueGame.Roller, cells: PackedInt32Array) -> void:
 	Sfx.play("tap")
 	Sfx.haptic("select")
 	launches += 1
-	board.on_launch()
+	board.on_launch(r)
 	b.squash()
 	_acc = 0.0
 	_clear_hint()
@@ -562,6 +567,7 @@ func _clear_hint() -> void:
 
 func toggle_speed() -> void:
 	Save.set_value("fast", not Save.flag("fast", false))
+	board.fast = Save.flag("fast", false)
 	_refresh()
 
 
@@ -594,6 +600,7 @@ func _finish() -> void:
 	_end_timer = END_DELAY
 	_refresh()
 	if game.state == HueGame.State.WON:
+		_end_timer = WIN_DELAY_CALM if _reduce else WIN_DELAY
 		board.win_burst("Clean canvas!")
 		_say("Clean canvas!")
 	else:
@@ -601,7 +608,6 @@ func _finish() -> void:
 		Sfx.haptic("thud")
 		for b: HueRollerButton in tray_buttons:
 			b.shake()
-		_end_timer = END_DELAY * 0.8
 		_say("Tray overflowed")
 
 

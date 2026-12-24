@@ -22,16 +22,27 @@ const HANDLE_TILT: float = -0.95
 const POPS: int = 32
 const PARTS: int = 64
 const DROPS: int = 8
-const WIPE_TIME: float = 0.26
 const PIN_TIME: float = 0.45
-const STAMP_TIME: float = 1.2
-const WIN_TIME: float = 1.6
+const HOP_TIME: float = 0.24
+const KICK_TIME: float = 0.16
+const RINGS: int = 6
+## Win, in seconds: last tile clears, picture paints back in, lift and burst, gloss, then the sheet.
+const WIN_REVEAL: float = 0.2
+const WIN_BURST: float = 0.8
+const WIN_GLOSS: float = 1.0
+const WIN_TIME: float = 1.7
 const IDLE_BELT: float = 0.3
 ## High, Balanced, Saver: shadows, MSAA, render scale, particle share, idle motion.
 const QUALITY: Dictionary = {
 	"high": [true, Viewport.MSAA_2X, 1.0, 1.0, true],
-	"balanced": [false, Viewport.MSAA_2X, 0.85, 0.7, true],
-	"saver": [false, Viewport.MSAA_DISABLED, 0.7, 0.4, false],
+	"balanced": [false, Viewport.MSAA_2X, 0.85, 0.5, true],
+	"saver": [false, Viewport.MSAA_DISABLED, 0.7, 0.0, false],
+}
+## Feel per level: launch hop, wipe recoil, camera shake, and whether tiles flip with a ring.
+const FEEL: Dictionary = {
+	"high": [1.0, 1.0, 1.0, true],
+	"balanced": [0.6, 0.7, 0.5, true],
+	"saver": [0.0, 0.0, 0.0, false],
 }
 ## Mesh detail per level: tile corner segments, tile bevel rings, round sides, box bevel segments.
 const DETAIL: Dictionary = {
@@ -153,12 +164,17 @@ var _initial: PackedInt32Array = PackedInt32Array()
 var _tile_colors: PackedColorArray = PackedColorArray()
 var _style: Dictionary = {}
 var _detail: Array = DETAIL["high"]
+var _feel: Array = FEEL["high"]
 var _particle_share: float = 1.0
 var _idle: bool = true
 var _belt_offset: float = 0.0
 var _last_frac: float = 0.0
 var _t: float = 0.0
 var _squash: Dictionary = {}
+var _hops: Dictionary = {}
+var _aim_n: int = 0
+## Scatter only: never shared with the game or its seeds.
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 # Effect pools: fixed size, reused, nothing allocated while playing.
 var _pop_cell: Array[Vector2i] = []
@@ -186,7 +202,10 @@ func _ready() -> void:
 	clock.reduce_motion = reduce_motion
 	var q: Array = QUALITY.get(quality, QUALITY["high"])
 	_detail = DETAIL.get(quality, DETAIL["high"])
+	_feel = FEEL.get(quality, FEEL["high"])
+	clock.shake_scale *= float(_feel[2])
 	_particle_share = float(q[3])
+	_rng.seed = 7
 	_idle = bool(q[4]) and not reduce_motion
 	_make_materials()
 	_view = SubViewport.new()
@@ -364,8 +383,9 @@ func _build_pools() -> void:
 	_handles = _multi(MeshKit.roller_frame(SLEEVE_L, mini(sides, 12)), slots, _m_vc, _view, false)
 	_blobs = _multi(_flat_quad(), slots + DROPS, _m_blob, _view, false)
 	_aims = _multi(MeshKit.beam(), slots, _m_fx, _view, false)
-	_targets = _multi(MeshKit.ring(0.33, 0.42, 24), slots, _m_fx, _view, false)
-	_pops = _multi(_tile_mesh(), POPS, _m_tile, _view, false)
+	_targets = _multi(MeshKit.ring(0.33, 0.42, 24), slots + RINGS, _m_fx, _view, false)
+	# Reduce motion fades wiped tiles, which needs the see-through material.
+	_pops = _multi(_tile_mesh(), POPS, _m_fx if reduce_motion else _m_tile, _view, false)
 	var dot: SphereMesh = SphereMesh.new()
 	dot.radius = 0.5
 	dot.height = 1.0
@@ -578,6 +598,7 @@ func _clear_effects() -> void:
 	_win_t = -1.0
 	_gloss.visible = false
 	_squash.clear()
+	_hops.clear()
 
 
 func _layout() -> void:
@@ -724,21 +745,24 @@ func _collect_materials(n: Node, seen: Dictionary) -> void:
 # Effects -------------------------------------------------------------
 
 func add_wipe(c: Vector2i, colour: int) -> void:
-	_add_pop(c, _tile_colors[colour], WIPE_TIME)
+	_add_pop(c, _tile_colors[colour], wipe_seconds(reduce_motion, fast))
 	_sync_tiles()
-	if reduce_motion:
+	if reduce_motion or _particle_share <= 0.0:
 		return
-	var n: int = maxi(2, int(round(7.0 * _particle_share)))
+	var n: int = maxi(2, int(round((4.0 if fast else 8.0) * _particle_share)))
+	var life: float = 0.6 if fast else 1.0
 	var p: Vector3 = cell_world(c, BASE_TOP + TILE_H + 0.1)
 	for k: int in n:
-		var a: float = randf() * TAU
-		var sp: float = randf_range(1.2, 2.6)
-		_spawn_part(p, Vector3(cos(a) * sp, randf_range(2.0, 3.6), sin(a) * sp), _tile_colors[colour], randf_range(0.07, 0.13), randf_range(0.45, 0.7))
+		var a: float = _rng.randf() * TAU
+		var sp: float = _rng.randf_range(1.2, 2.6)
+		_spawn_part(p, Vector3(cos(a) * sp, _rng.randf_range(2.0, 3.6), sin(a) * sp), _tile_colors[colour], _rng.randf_range(0.09, 0.17), _rng.randf_range(0.45, 0.7) * life)
 
 
 func add_pin_pop(c: Vector2i) -> void:
-	_add_pop(c, pin_color, WIPE_TIME)
+	_add_pop(c, pin_color, wipe_seconds(reduce_motion, fast))
 	_sync_tiles()
+	if reduce_motion:
+		return
 	for i: int in DROPS:
 		if _drop_t[i] <= 0.0:
 			_drop_t[i] = PIN_TIME
@@ -768,9 +792,9 @@ func _spawn_part(p: Vector3, v: Vector3, col: Color, sz: float, life: float) -> 
 
 func win_burst(text: String) -> void:
 	clock.hit_stop(0.08)
-	clock.add_trauma(0.45)
+	clock.add_trauma(0.35)
 	stamp_text = text
-	_stamp = STAMP_TIME
+	_stamp = WIN_TIME
 	_confetti_done = false
 	_win_t = WIN_TIME if reduce_motion else 0.0
 	if reduce_motion:
@@ -778,11 +802,16 @@ func win_burst(text: String) -> void:
 	_sync_tiles(true)
 
 
+func on_launch(r: HueGame.Roller) -> void:
+	if not reduce_motion and float(_feel[0]) > 0.0:
+		_hops[r] = HOP_TIME
+
+
 func on_roller_wipe(r: HueGame.Roller, n: int) -> void:
-	if not reduce_motion:
-		_squash[r] = 0.16
+	if not reduce_motion and float(_feel[1]) > 0.0:
+		_squash[r] = KICK_TIME
 	if n > 0 and n % 4 == 0:
-		clock.add_trauma(0.22)
+		clock.add_trauma(0.18)
 
 
 func _process(delta: float) -> void:
@@ -859,7 +888,7 @@ func _sync_tiles(_force: bool = false) -> void:
 func _reveal_scale(y: int) -> float:
 	if reduce_motion:
 		return 1.0
-	var delay: float = 0.35 * float(_h - 1 - y) / float(maxi(_h, 1))
+	var delay: float = WIN_REVEAL + 0.35 * float(_h - 1 - y) / float(maxi(_h, 1))
 	var k: float = clampf((_win_t - delay) / 0.25, 0.0, 1.0)
 	return Tween.interpolate_value(0.0, 1.0, k, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT)
 
@@ -868,16 +897,16 @@ func _update_win() -> void:
 	_sync_tiles(true)
 	if reduce_motion:
 		return
-	var lift: float = clampf((_win_t - 0.45) / 0.35, 0.0, 1.0)
+	var lift: float = clampf((_win_t - WIN_BURST + 0.1) / 0.35, 0.0, 1.0)
 	_board.position = Vector3(0, 0.12 * Tween.interpolate_value(0.0, 1.0, lift, 1.0, Tween.TRANS_CUBIC, Tween.EASE_OUT), 0)
-	if _win_t > 0.45 and not _confetti_done:
+	if _win_t > WIN_BURST and not _confetti_done:
 		_confetti_done = true
-		var n: int = int(40.0 * _particle_share)
+		var n: int = int(48.0 * _particle_share)
 		for k: int in n:
 			var col: Color = _tile_colors[_initial_colour(k)]
-			var p: Vector3 = Vector3(randf_range(-_w * 0.4, _w * 0.4), 0.8, randf_range(-_h * 0.4, _h * 0.4))
-			_spawn_part(p, Vector3(randf_range(-1.5, 1.5), randf_range(3.0, 5.5), randf_range(-1.5, 1.5)), col, randf_range(0.08, 0.14), randf_range(0.7, 0.9))
-	var g: float = clampf((_win_t - 0.75) / 0.6, 0.0, 1.0)
+			var p: Vector3 = Vector3(_rng.randf_range(-_w * 0.4, _w * 0.4), 0.8, _rng.randf_range(-_h * 0.4, _h * 0.4))
+			_spawn_part(p, Vector3(_rng.randf_range(-1.5, 1.5), _rng.randf_range(3.0, 5.5), _rng.randf_range(-1.5, 1.5)), col, _rng.randf_range(0.08, 0.14), _rng.randf_range(0.7, 0.9))
+	var g: float = clampf((_win_t - WIN_GLOSS) / 0.6, 0.0, 1.0)
 	_gloss.visible = g > 0.0 and g < 1.0
 	if _gloss.visible:
 		var span: float = (_w + _h) * 0.6
@@ -901,6 +930,7 @@ func _update_rollers(delta: float) -> void:
 	var na: int = 0
 	var nb: int = 0
 	_roller_marks.fill(0)
+	var lock: float = 1.0 if reduce_motion else 1.0 + 0.09 * sin(_t * 14.0)
 	var playing: bool = game.state == HueGame.State.PLAYING
 	var f: float = frac if playing else 0.0
 	for i: int in slots:
@@ -914,23 +944,37 @@ func _update_rollers(delta: float) -> void:
 		var bob: float = 0.0 if reduce_motion else 0.025 * sin(_t * 9.0 + i * 1.7)
 		var sq: float = 0.0
 		if _squash.has(r):
-			sq = float(_squash[r]) / 0.16
+			sq = float(_squash[r]) / KICK_TIME * float(_feel[1])
 			_squash[r] = float(_squash[r]) - delta
 			if float(_squash[r]) <= 0.0:
 				_squash.erase(r)
+		var kick: Vector3 = basis.z * 0.1 * sq
+		var air: float = 0.0
+		if _hops.has(r):
+			# Up out of the lane, down on the belt, then a short squash as it lands.
+			var h: float = 1.0 - float(_hops[r]) / HOP_TIME
+			if h < 0.7:
+				var fly: float = h / 0.7
+				air = 0.5 * sin(fly * PI) * float(_feel[0])
+				kick += basis.z * 0.55 * (1.0 - fly) * float(_feel[0])
+			else:
+				sq = maxf(sq, sin((h - 0.7) / 0.3 * PI) * 1.6 * float(_feel[0]))
+			_hops[r] = float(_hops[r]) - delta * (1.5 if fast else 1.0)
+			if float(_hops[r]) <= 0.0:
+				_hops.erase(r)
 		var col: Color = _tile_colors[r.colour]
 		var empty: bool = r.charge <= 0
 		var k: float = 0.85 if empty else 1.0
 		if empty:
 			col = col.lerp(Color(0.55, 0.57, 0.62), 0.65)
-		var centre: Vector3 = p + Vector3(0, ROLLER_R * k * (1.0 - 0.15 * sq) + 0.04 + bob, 0)
+		var centre: Vector3 = p + kick + Vector3(0, ROLLER_R * k * (1.0 - 0.15 * sq) + 0.04 + bob + air, 0)
 		var lay: Basis = basis * Basis(Vector3.BACK, PI * 0.5)
 		var s: Vector3 = Vector3(1.0 - 0.15 * sq, 1.0 + 0.12 * sq, 1.0 - 0.15 * sq) * k
 		_sleeves.set_instance_transform(i, Transform3D(lay.scaled_local(s), centre))
 		_sleeves.set_instance_color(i, col)
 		_handles.set_instance_transform(i, Transform3D((basis * Basis(Vector3.RIGHT, HANDLE_TILT)).scaled_local(Vector3.ONE * k), centre))
 		_blobs.set_instance_transform(i, Transform3D(basis.scaled_local(Vector3(1.3, 1.0, 0.95) * k), Vector3(p.x, BELT_Y + 0.012, p.z)))
-		_blobs.set_instance_color(i, Color(1, 1, 1, 1.0 - bob * 4.0))
+		_blobs.set_instance_color(i, Color(1, 1, 1, 1.0 - bob * 4.0 - air))
 		var l: Label3D = _labels[i]
 		l.visible = not empty
 		if _label_charge[i] != r.charge:
@@ -953,13 +997,13 @@ func _update_rollers(delta: float) -> void:
 			var side: Vector3 = d.normalized().cross(Vector3.UP) * 0.13
 			_aims.set_instance_transform(na, Transform3D(Basis(d, Vector3.UP, side), (a + bpt) * 0.5))
 			_aims.set_instance_color(na, Color(_tile_colors[r.colour].lightened(0.2), 0.8))
-			_targets.set_instance_transform(na, Transform3D(Basis.IDENTITY, bpt + Vector3(0, 0.02, 0)))
+			_targets.set_instance_transform(na, Transform3D(Basis.from_scale(Vector3.ONE * lock), bpt + Vector3(0, 0.02, 0)))
 			_targets.set_instance_color(na, HueArt.ink_for(_tile_colors[r.colour]))
 			na += 1
 	for c: int in _symbols.size():
 		_show(_symbols[c], _sym_count[c] + _roller_marks[c])
 	_show(_aims, na)
-	_show(_targets, na)
+	_aim_n = na
 	_show(_sleeves, nb)
 	_show(_handles, nb)
 	_blob_n = nb
@@ -972,20 +1016,28 @@ func _side_basis(stop: int) -> Basis:
 
 func _update_effects(delta: float) -> void:
 	var n: int = 0
+	var rings: int = _aim_n
+	var flips: bool = bool(_feel[3])
 	for i: int in POPS:
 		if _pop_t[i] <= 0.0:
 			continue
 		_pop_t[i] = maxf(0.0, _pop_t[i] - delta)
 		var k: float = 1.0 - _pop_t[i] / _pop_len[i]
+		var col: Color = _pop_col[i]
 		if reduce_motion:
-			_pops.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - k)), cell_world(_pop_cell[i])))
+			_pops.set_instance_transform(n, Transform3D(Basis.IDENTITY, cell_world(_pop_cell[i])))
+			_pops.set_instance_color(n, Color(col, 1.0 - k))
 		else:
-			var up: float = 0.35 * sin(k * PI * 0.5)
-			var sc: float = 1.0 - k * k
-			var b: Basis = Basis(Vector3.UP, k * PI * 0.5).scaled_local(Vector3(sc, sc * (1.0 + 0.2 * k), sc))
-			_pops.set_instance_transform(n, Transform3D(b, cell_world(_pop_cell[i]) + Vector3(0, up, 0)))
-		_pops.set_instance_color(n, _pop_col[i])
+			var up: float = 0.12 + 0.38 * sin(k * PI * 0.5)
+			var spin: Basis = Basis(Vector3.RIGHT, -maxf(0.0, k - 0.24) * PI * 1.1) if flips else Basis.IDENTITY
+			_pops.set_instance_transform(n, Transform3D(spin.scaled_local(Vector3.ONE * punch(k)), cell_world(_pop_cell[i]) + Vector3(0, up, 0)))
+			_pops.set_instance_color(n, col.lightened(0.45 * (1.0 - k)))
+			if flips and rings < _aim_n + RINGS:
+				_targets.set_instance_transform(rings, Transform3D(Basis.from_scale(Vector3.ONE * (1.0 + 0.75 * k)), cell_world(_pop_cell[i], BASE_TOP + 0.05)))
+				_targets.set_instance_color(rings, Color(col.lightened(0.3), 0.8 * (1.0 - k)))
+				rings += 1
 		n += 1
+	_show(_targets, rings)
 	_show(_pops, n)
 	n = 0
 	for i: int in PARTS:
@@ -1022,15 +1074,9 @@ func _update_effects(delta: float) -> void:
 
 
 func _draw_overlay() -> void:
-	if _stamp <= 0.0 or stamp_text == "":
+	if _stamp <= 0.0 or stamp_text == "" or _cam == null:
 		return
-	var k: float = _stamp / STAMP_TIME
-	var font: Font = get_theme_default_font()
-	var w: float = size.x * 0.82
-	var fs: int = int(minf(w / 7.0, Ui.FONT_HUGE))
-	var grow: float = 1.0 if reduce_motion else 1.0 + 0.15 * clampf((k - 0.8) * 5.0, 0.0, 1.0)
-	fs = int(fs * grow)
-	var center: Vector2 = size * 0.5
-	var plate: Rect2 = Rect2(center - Vector2(w * 0.5, fs * 0.8), Vector2(w, fs * 1.6))
-	_over.draw_style_box(Ui.box(Color(Ui.BG, 0.85 * minf(1.0, k * 3.0)), Ui.RADIUS), plate)
-	_over.draw_string(font, Vector2(plate.position.x, center.y + fs * 0.35), stamp_text, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, fs, Color(Ui.GOOD, minf(1.0, k * 3.0)))
+	# Sits on the front rail, so the cleaned picture stays in view.
+	var rail: Vector2 = _to_local(_cam.unproject_position(Vector3(0, BELT_Y, _h * 0.5 + BELT_OFF)))
+	var age: float = WIN_TIME - _stamp
+	draw_stamp(_over, stamp_text, Vector2(size.x * 0.5, rail.y), size, age if not reduce_motion else 1.0)

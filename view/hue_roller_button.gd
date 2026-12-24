@@ -28,9 +28,13 @@ const WOOD: Color = Color("#4a3324")
 const WOOD_DARK: Color = Color("#2c1f17")
 const WOOD_LIGHT: Color = Color("#6b4a33")
 
+const PARK_TIME: float = 0.32
+const SQUASH_TIME: float = 0.2
+
 var _t: float = 0.0
 var _shake: float = 0.0
 var _squash: float = 0.0
+var _park: float = 0.0
 
 
 func _ready() -> void:
@@ -49,15 +53,22 @@ func shake() -> void:
 
 
 func squash() -> void:
-	_squash = 0.0 if still else 0.2
+	_squash = 0.0 if still else SQUASH_TIME
+	queue_redraw()
+
+
+## A roller just came to rest in this slot: a soft drop, or a short fade when still.
+func park() -> void:
+	_park = Ui.FAST if still else PARK_TIME
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	var busy: bool = _shake > 0.0 or _squash > 0.0 or highlighted or last_free or (not still and roller != null and not slot_style)
+	var busy: bool = _shake > 0.0 or _squash > 0.0 or _park > 0.0 or highlighted or last_free or (not still and roller != null and not slot_style)
 	_shake = maxf(0.0, _shake - delta)
 	_squash = maxf(0.0, _squash - delta)
+	_park = maxf(0.0, _park - delta)
 	if busy:
 		queue_redraw()
 
@@ -95,6 +106,17 @@ func _draw() -> void:
 	if not slot_style and not still:
 		s *= 1.0 + 0.02 * sin(_t * 2.6)
 	if _squash > 0.0:
-		var k2: float = _squash / 0.2
-		s = Vector2(s.x * (1.0 + 0.12 * k2), s.y * (1.0 - 0.15 * k2))
-	HueArt.draw_roller(self, get_theme_default_font(), c, s, roller.colour, colors[roller.colour], roller.charge)
+		# The next roller in the lane rolls up into place.
+		var k2: float = _squash / SQUASH_TIME
+		s = Vector2(s.x * (1.0 + 0.08 * k2), s.y * (1.0 - 0.15 * k2))
+		c.y += size.y * 0.14 * k2 * k2
+	var alpha: float = 1.0
+	if _park > 0.0:
+		if still:
+			alpha = 1.0 - _park / Ui.FAST
+		else:
+			var k3: float = 1.0 - _park / PARK_TIME
+			var drop: float = Tween.interpolate_value(0.0, 1.0, k3, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT)
+			c.y -= size.y * 0.22 * (1.0 - drop)
+			s *= lerpf(1.18, 1.0, minf(drop, 1.0))
+	HueArt.draw_roller(self, get_theme_default_font(), c, s, roller.colour, colors[roller.colour], roller.charge, alpha)

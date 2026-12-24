@@ -142,3 +142,46 @@ func test_graphics_switch_keeps_the_game() -> void:
 	assert_eq(v.game.belt.size(), on_belt)
 	assert_eq(v.board.game, v.game)
 	Save.data["graphics"] = before if before != "high" else "auto"
+
+
+func test_wipes_clear_faster_on_the_fast_belt() -> void:
+	assert_lt(HueStage.wipe_seconds(false, true), HueStage.wipe_seconds(false, false))
+	assert_almost_eq(HueStage.wipe_seconds(true, true), Ui.FAST, 0.0001)
+	assert_almost_eq(HueStage.punch(0.0), 1.0, 0.0001)
+	assert_gt(HueStage.punch(0.2), 1.1)
+	assert_almost_eq(HueStage.punch(1.0), 0.0, 0.0001)
+
+
+func test_feel_scales_with_quality_and_reduce_motion() -> void:
+	for level: String in ["high", "balanced", "saver"]:
+		var s: HueStage3D = _stage(HueStage3D, 4, level)
+		await get_tree().process_frame
+		var r: HueGame.Roller = s.game.lanes[0].front()
+		s.game.launch_lane(0)
+		s.on_launch(r)
+		s.on_roller_wipe(r, 4)
+		s.add_wipe(Vector2i(1, 1), 0)
+		var live: int = 0
+		for t: float in s._part_t:
+			live += 1 if t > 0.0 else 0
+		assert_eq(s._hops.has(r), level != "saver", "%s hop" % level)
+		assert_eq(s._squash.has(r), level != "saver", "%s recoil" % level)
+		assert_eq(live, {"high": 8, "balanced": 4, "saver": 0}[level], "%s droplets" % level)
+		assert_eq(s.clock.shake_scale, {"high": 1.0, "balanced": 0.5, "saver": 0.0}[level], "%s shake" % level)
+		assert_true(s.is_busy(), "the wiped tile still pops")
+		s.reduce_motion = true
+		s.reset_game(s.game)
+		s.on_launch(r)
+		s.on_roller_wipe(r, 1)
+		assert_false(s._hops.has(r) or s._squash.has(r), "%s stays still with reduce motion" % level)
+
+
+func test_effects_do_not_touch_the_shared_random_state() -> void:
+	seed(42)
+	var want: float = randf()
+	seed(42)
+	var s: HueStage3D = _stage(HueStage3D, 4)
+	await get_tree().process_frame
+	for k: int in 6:
+		s.add_wipe(Vector2i(k, 1), 0)
+	assert_eq(randf(), want)
