@@ -79,7 +79,7 @@ static func draw_roller(ci: CanvasItem, font: Font, c: Vector2, size: Vector2, c
 	ci.draw_rect(Rect2(rect.position + Vector2(cap_w * 1.8, size.y * 0.16), Vector2(size.x - cap_w * 3.6, size.y * 0.1)), Color(1, 1, 1, 0.3 * alpha))
 	ci.draw_rect(Rect2(rect.position + Vector2(cap_w * 1.8, size.y * 0.7), Vector2(size.x - cap_w * 3.6, size.y * 0.12)), Color(0, 0, 0, 0.16 * alpha))
 	var ink: Color = Color(ink_for(col), alpha)
-	var fs: int = int(size.y * 0.5)
+	var fs: int = maxi(1, int(size.y * 0.5))
 	if show_symbol:
 		draw_symbol(ci, colour, c + Vector2(-size.x * 0.2, 0), size.y * 0.17, ink)
 		ci.draw_string(font, Vector2(c.x, c.y + fs * 0.36), str(charge), HORIZONTAL_ALIGNMENT_CENTER, size.x * 0.4, fs, ink)
