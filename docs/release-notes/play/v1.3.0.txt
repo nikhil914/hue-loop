@@ -1,0 +1,7 @@
+A cleaner, livelier paint studio.
+- Rebuilt board, rollers and title art, with truer paint colours.
+- Rollers hop onto the belt, and finished pictures stay in view before the results.
+- Numbers and colour symbols are easier to read.
+- Bigger play buttons that sink when pressed.
+- The screen keeps clear of the camera cutout and swipe bar.
+- Fixed: looks you had earned did not show on the board.
