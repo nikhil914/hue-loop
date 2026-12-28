@@ -49,7 +49,7 @@ If Google creates the app signing key, which is the default, the Play version ca
 ## Every later upload
 
 1. Raise `config/version` in `project.godot` and set `version/code` in both presets of `export_presets.cfg`. The code comes from the name: 1.2.0 is 10200. A unit test fails if they don't match, and Play refuses a code it has already seen.
-2. Add `docs/release-notes/v<version>.md`, merge, and run Release with the new tag.
+2. Add `docs/release-notes/v<version>.md`, merge, and run Release with the new tag. The bundle then goes to internal testing by itself once [play-upload.md](play-upload.md) is set up.
 3. If the update adds network access, ads, analytics or purchases, first update [app-content.md](app-content.md), the Data safety form and the privacy policy.
 
 ## Building on your own PC
