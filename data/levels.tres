@@ -98,7 +98,304 @@ lanes = 4
 tray = 4
 seed = 1407
 
+[sub_resource type="Resource" id="Resource_7yme7"]
+script = ExtResource("1_rro81")
+title = "Apple"
+rows = PackedStringArray(".....kg...", "....kggg..", ".rrrkrrr..", "rrrrrrrrr.", "rwrrrrrrr.", "rwrrrrrrr.", "rrrrrrrrr.", "rrrrrrrrr.", ".rrrrrrr..", "..rr.rr...")
+lanes = 4
+charge = 10
+seed = 1445
+
+[sub_resource type="Resource" id="Resource_2u6yx"]
+script = ExtResource("1_rro81")
+title = "Pear"
+rows = PackedStringArray(".....k....", "....kgg...", "....gg....", "...gggg...", "...gwgg...", "..gwgggg..", ".gggggggg.", ".gggggggg.", ".gggggggg.", "..gggggg..")
+lanes = 4
+seed = 1482
+
+[sub_resource type="Resource" id="Resource_58n3v"]
+script = ExtResource("1_rro81")
+title = "Duck"
+rows = PackedStringArray("...yyy.....", "..yyyyy....", "..ykyyy....", "ooyyyyy....", "...yyy.....", "..yyyyyy..y", ".yyyyyyyyyy", ".yyyoooyyy.", ".yyyyyyyyy.", "..yyyyyyy..", "bbbbbbbbbbb")
+lanes = 4
+seed = 1518
+
+[sub_resource type="Resource" id="Resource_77ish"]
+script = ExtResource("1_rro81")
+title = "Tulip"
+rows = PackedStringArray("..r..r..r.", "..rr.rr.r.", "..rrrrrrr.", "..rryyrrr.", "..rryyrrr.", "...rrrrr..", ".....g....", ".g...g..g.", ".gg..g.gg.", "..gg.ggg..", "...gggg...", ".....g....")
+lanes = 3
+charge = 10
+seed = 1555
+
+[sub_resource type="Resource" id="Resource_so1bq"]
+script = ExtResource("1_rro81")
+title = "Umbrella"
+rows = PackedStringArray(".....r.....", "...rryrr...", ".rrryyyrrr.", "rrryyyyyrrr", "rrryyyyyrrr", "r..y.k.y..r", ".....k.....", ".....k.....", ".....k.....", "...k.k.....", "...kkk.....")
+lanes = 3
+charge = 10
+seed = 1593
+
+[sub_resource type="Resource" id="Resource_hgojw"]
+script = ExtResource("1_rro81")
+title = "Balloon"
+rows = PackedStringArray("...rrrr...", "..ryyyyr..", ".ryyrryyr.", ".ryyrryyr.", ".ryyrryyr.", "..ryrryr..", "...ryyr...", "....rr....", "...w..w...", "...w..w...", "...kkkk...", "...kkkk...")
+lanes = 4
+seed = 1630
+
+[sub_resource type="Resource" id="Resource_41swd"]
+script = ExtResource("1_rro81")
+title = "Cherry"
+rows = PackedStringArray("......gggg..", ".....ggggg..", ".....kkgg...", "....k..k....", "...k....k...", "...k....k...", ".rrrr..rrrr.", "rrwrrrrrrwrr", "rwrrrrrrwrrr", "rrrrrrrrrrrr", ".rrrr..rrrr.")
+lanes = 4
+seed = 1669
+
+[sub_resource type="Resource" id="Resource_aqwfh"]
+script = ExtResource("1_rro81")
+title = "Cactus"
+rows = PackedStringArray("....pp......", "....gg...p..", ".p..gg...g..", ".g..gw...g..", ".g..gg..gg..", ".gggwg.ggg..", "..ggggggg...", "....gg......", "....wg......", "..oooooo....", "..rrrrrr....", "...oooo.....", "...oooo.....")
+lanes = 4
+charge = 10
+seed = 1705
+
+[sub_resource type="Resource" id="Resource_vdgsc"]
+script = ExtResource("1_rro81")
+title = "Gift"
+rows = PackedStringArray("..rr....rr..", ".r..r..r..r.", "..rrrrrrrr..", "bbbbbrrbbbbb", "bbbbbrrbbbbb", "rrrrrrrrrrrr", ".bbbbrrbbbb.", ".bybbrrbbyb.", ".bbbbrrbbbb.", ".bbybrrbybb.", ".bbbbrrbbbb.")
+lanes = 4
+seed = 1743
+
+[sub_resource type="Resource" id="Resource_ognkr"]
+script = ExtResource("1_rro81")
+title = "Whale"
+rows = PackedStringArray("...b.b......", "....b.......", "....b.....p.", "..pppppp.ppp", ".pppppppp.p.", "ppkppppppppp", "pppppppppppp", "wwwwwppppppp", ".wwwwwwpppp.", "..wwwwwppp..")
+lanes = 4
+seed = 1780
+
+[sub_resource type="Resource" id="Resource_hihgm"]
+script = ExtResource("1_rro81")
+title = "Ice cream"
+rows = PackedStringArray("....rr....", "...pppp...", "..pppppp..", "..pwpppp..", ".wwwwwwww.", ".wwwwwwww.", "..oooooo..", "..okokoo..", "...okoo...", "...oook...", "....oo....", "....oo....")
+lanes = 4
+seed = 1816
+
+[sub_resource type="Resource" id="Resource_56mhf"]
+script = ExtResource("1_rro81")
+title = "Butterfly"
+rows = PackedStringArray(".p........p.", "ppp.k..k.ppp", "pppp.kk.pppp", "poopp##ppoop", "poopp##ppoop", ".pppp##pppp.", "..ppp##ppp..", "..yyy##yyy..", ".yyoy##yoyy.", ".yyyy..yyyy.", "..yy....yy..")
+lanes = 4
+charge = 10
+seed = 1851
+
+[sub_resource type="Resource" id="Resource_tabpb"]
+script = ExtResource("1_rro81")
+title = "Bee"
+rows = PackedStringArray("...ww..ww...", "..wwwwwwww..", "..wwwwwwww..", "...wwwwww...", ".yykkyykkyy.", "yyykkyykkyyk", "ykykkyykkyyk", "yyykkyykkyyk", ".yykkyykkyy.", "..kkkyykk...")
+lanes = 4
+tray = 4
+seed = 1888
+
+[sub_resource type="Resource" id="Resource_5avuf"]
+script = ExtResource("1_rro81")
+title = "Crab"
+rows = PackedStringArray("rr........rr", "r.r......r.r", "rrr.w..w.rrr", ".r..r..r..r.", ".rrrrrrrrrr.", "..rr#rr#rr..", ".rrrrrrrrrr.", "rrroooooorrr", "r.rroooorr.r", "r..rrrrrr..r", "..r.r..r.r..", "yyyyyyyyyyyy")
+lanes = 4
+tray = 4
+seed = 1926
+
+[sub_resource type="Resource" id="Resource_l37cq"]
+script = ExtResource("1_rro81")
+title = "Pineapple"
+rows = PackedStringArray("...g.g.g....", "..ggggggg...", "...ggggg....", "....ggg.....", "..yyoyyoy...", ".yoyyoyyoy..", ".yyoyyoyyy..", ".oyyoyyoyy..", ".yyoyyoyyo..", ".yoyyoyyoy..", "..yyoyyoy...", "...yoyyo....")
+lanes = 3
+tray = 4
+seed = 1964
+
+[sub_resource type="Resource" id="Resource_uxijt"]
+script = ExtResource("1_rro81")
+title = "Fox"
+rows = PackedStringArray("o..........o", "oo........oo", "owo......owo", "oooooooooooo", "oooooooooooo", "ook#oooo#koo", "oooooooooooo", "wwooooooooww", "wwwwo##owwww", ".wwww##wwww.", "..wwwwwwww..", "....wwww....")
+lanes = 4
+tray = 4
+charge = 10
+seed = 2001
+
+[sub_resource type="Resource" id="Resource_vnup8"]
+script = ExtResource("1_rro81")
+title = "Watermelon"
+rows = PackedStringArray("...........r", ".........rrg", ".......rrrwg", "......rkrrwg", "....rrrrrrwg", "...rrkrrkrwg", "..rrrrrrrrwg", ".rrkrrkrrwg.", "rrrrrrrrrwg.", "gwwrrrrwwg..", ".ggwwwwgg...", "...gggg.....")
+lanes = 3
+tray = 4
+charge = 10
+seed = 2038
+
+[sub_resource type="Resource" id="Resource_e0n4i"]
+script = ExtResource("1_rro81")
+title = "Car"
+rows = PackedStringArray("...bbbbbb...", "..bwwbwwwb..", ".bwwwbwwwwb.", "bbbbbbbbbbbb", "ybbbbbbbbbbr", "bbbbbbbbbbbb", "bk##kbbk##kb", ".k##k..k##k.", "..kk....kk..")
+lanes = 4
+tray = 4
+charge = 10
+seed = 2073
+
+[sub_resource type="Resource" id="Resource_a8rga"]
+script = ExtResource("1_rro81")
+title = "Teapot"
+rows = PackedStringArray(".....kk.....", "....bbbb....", "..bbbbbbbb..", "bbyybyybyybb", "b.bbbbbbbb.b", "bbbwwbwwbbbb", ".bbwwbwwbbb.", "..bbbbbbbb..", "..byybyybb..", "...bbbbbb...", "..kkkkkkkk..")
+lanes = 3
+tray = 4
+charge = 10
+seed = 2111
+
+[sub_resource type="Resource" id="Resource_jkvkh"]
+script = ExtResource("1_rro81")
+title = "Snail"
+rows = PackedStringArray(".....kkkk...", "....koooko..", "g.g.kokkoko.", "g.g.kokookk.", "ggg.kookook.", "gwg.kkooook.", "ggg..kkkkk..", "gggggggggg..", ".ggggggggggg")
+lanes = 4
+tray = 4
+seed = 2150
+
+[sub_resource type="Resource" id="Resource_ly2jb"]
+script = ExtResource("1_rro81")
+title = "Dinosaur"
+rows = PackedStringArray(".y.y........", "gggggg......", "gwggggg..y..", "g#gggggg.gy.", "gggggggggggy", "rrr..ggggggg", ".....googggg", "..y.gooogggy", ".gg.goooggg.", ".ggggooogg..", "..ggggggg...", "...gg.gg....")
+lanes = 4
+tray = 4
+seed = 2184
+
+[sub_resource type="Resource" id="Resource_di27s"]
+script = ExtResource("1_rro81")
+title = "Donut"
+rows = PackedStringArray("...pppppp...", "..pwppyppp..", ".pppppppppp.", ".ppypppppwp.", "ppppp##ppppp", "pwpp#..#pppp", "kppp#..#pppk", "kkppp##pppkk", ".kkpppypppk.", ".kkkppppkkk.", "..kkkkkkkk..", "...kkkkkk...")
+lanes = 4
+tray = 4
+seed = 2223
+
+[sub_resource type="Resource" id="Resource_gyq8e"]
+script = ExtResource("1_rro81")
+title = "Penguin"
+rows = PackedStringArray("...bbbbbb...", "..bbbbbbbb..", "..bwwbbwwb..", "..bw#ww#wb..", "..bwwoowwb..", ".bbbwoowbbb.", "bbbwwwwwwbbb", "bbwwwwwwwwbb", "b.wwwwwwww.b", "..bwwwwwwb..", "..bbwwwwbb..", "..ooo..ooo..")
+lanes = 4
+tray = 4
+charge = 10
+seed = 2258
+
+[sub_resource type="Resource" id="Resource_jiagv"]
+script = ExtResource("1_rro81")
+title = "Owl"
+rows = PackedStringArray(".k........k.", ".kkkkkkkkkk.", ".kwwwkkwwwk.", ".kw#wkkw#wk.", ".kwwwoowwwk.", ".kkkkookkkk.", ".kkooooookk.", ".kkokookokk.", ".kkooooookk.", "..kkokkokk..", "...kkkkkk...", "...oo..oo...")
+lanes = 4
+tray = 4
+charge = 10
+seed = 2295
+
+[sub_resource type="Resource" id="Resource_5wbm6"]
+script = ExtResource("1_rro81")
+title = "Planet"
+rows = PackedStringArray("....oooo....", "..oooooooo..", ".ooyyoooooo.", ".oooooyyyo.p", "oooooooooopp", "yyyoooooppp.", "oooooopppooo", "oooppppooyyo", ".pppoooooo..", "pp.oyyooooo.", "p.oooooooo..", "....oooo....")
+lanes = 4
+tray = 4
+charge = 10
+seed = 2335
+
+[sub_resource type="Resource" id="Resource_c1u2r"]
+script = ExtResource("1_rro81")
+title = "Peacock"
+rows = PackedStringArray("..g.b..b.g..", ".gbg.gg.gbg.", "gbybgbbgbybg", ".gbgbyybgbg.", "..gggbbggg..", "gbyg.bb.gybg", ".gbgbbbbgbg.", "..ggb##bgg..", "...gbbbbg...", "....bbbb....", ".....oo.....", "....oooo....")
+lanes = 4
+tray = 4
+charge = 10
+seed = 2369
+
+[sub_resource type="Resource" id="Resource_4ppsy"]
+script = ExtResource("1_rro81")
+title = "Clown"
+rows = PackedStringArray("...pppppp...", "..pppppppp..", "rr.wwwwww.rr", "rrrwwwwwwrrr", "rrwb#ww#bwrr", "rrwwwwwwwwrr", ".wwwwrrwwww.", ".wpwwrrwwpw.", ".wwrwwwwrww.", "..wwrrrrww..", "...wwwwww...", ".yyybyybyyy.")
+lanes = 3
+tray = 4
+charge = 10
+seed = 2408
+
+[sub_resource type="Resource" id="Resource_fruxk"]
+script = ExtResource("1_rro81")
+title = "Parrot"
+rows = PackedStringArray("....rrrr....", "...rrrrrr...", "..rwwrrrrr..", ".kkw#rrrrr..", "kkkwwrrrrr..", ".k.rrrrryyy.", "...rrrryybbb", "...rrryybbbb", "....rrybbbb.", "kkkkkkkkkkkk", "......rrbb..", ".......rrb..")
+lanes = 4
+tray = 4
+charge = 10
+seed = 2446
+
+[sub_resource type="Resource" id="Resource_6lmcq"]
+script = ExtResource("1_rro81")
+title = "Lighthouse"
+rows = PackedStringArray(".....rr.....", "....rrrr....", "....yyyy....", "y...y##y...y", "yy..yyyy..yy", "....rrrr....", "....wwww....", "...wwwwww...", "...rrrrrr...", "...wwwwww...", "...rrkkrr...", "bbbbbkkbbbbb")
+lanes = 3
+tray = 4
+charge = 10
+seed = 2480
+
+[sub_resource type="Resource" id="Resource_cx5la"]
+script = ExtResource("1_rro81")
+title = "Turtle"
+rows = PackedStringArray("....gggg....", "...gkkkkg...", "..gkggkggk..", ".gkkkkkkkkg.", "gkggkggkggkg", "gkggkggkggkg", "kkkkkkkkkkkk", "yyyyyyyyyyyy", ".oo#oooo#oo.", ".oo......oo.")
+lanes = 4
+tray = 4
+charge = 10
+seed = 2517
+
+[sub_resource type="Resource" id="Resource_u2y6f"]
+script = ExtResource("1_rro81")
+title = "Castle"
+rows = PackedStringArray("r....rr....r", "rr...rr...rr", "ww.w.ww.w.ww", "wwwwwwwwwwww", "wbwwwbbwwwbw", "wbwwwbbwwwbw", "wwwwwwwwwwww", "wwwwkkkkwwww", "ww#wk##kw#ww", "wwwwk##kwwww", "wwwwkkkkwwww", "gggggggggggg")
+lanes = 3
+tray = 3
+seed = 2556
+
+[sub_resource type="Resource" id="Resource_oyd1m"]
+script = ExtResource("1_rro81")
+title = "Robot"
+rows = PackedStringArray(".....rr.....", ".....ww.....", "..bbbbbbbb..", "..byybbyyb..", "..byybbyyb..", "..bbbbbbbb..", "..bw#w#wbb..", "....bbbb....", "r.pppppppp.r", "rrppyrrypprr", "..pppppppp..", "..pp....pp..")
+lanes = 4
+tray = 4
+charge = 10
+seed = 2594
+
+[sub_resource type="Resource" id="Resource_xitvs"]
+script = ExtResource("1_rro81")
+title = "Train"
+rows = PackedStringArray("kk......rrrr", "kk......r##r", "kk.yy...r##r", "bbbbbbbbrrrr", "bbbbbbbbrrrr", "bbybbybbrrrr", "bbbbbbbbrryr", "bbbbbbbbrrrr", "kkkkkkkkkkkk", ".w##w..w##w.", ".w##w..w##w.", "..ww....ww..")
+lanes = 3
+tray = 4
+charge = 10
+seed = 2628
+
+[sub_resource type="Resource" id="Resource_kds1q"]
+script = ExtResource("1_rro81")
+title = "Night sky"
+rows = PackedStringArray("bbbbbwwbbbbb", "bybbwwbbbbyb", "bbbwwwbbbbbb", "bbbwwwbbbybb", "bbybwwwbbwbb", "bbbbbwwwwbbb", "bbbbbbbbbbbb", "pppbbbbbbppp", "pppppbbppppp", "ggg#pppp#ggg", "gggggggggggg", "kkkkkkkkkkkk")
+lanes = 3
+tray = 3
+seed = 2666
+
+[sub_resource type="Resource" id="Resource_24xrh"]
+script = ExtResource("1_rro81")
+title = "Quilt"
+rows = PackedStringArray("rrrryyyybbbb", "rwwryrrybyyb", "rwwryrrybyyb", "rrrryyyybbbb", "yyyybbbbrrrr", "ybbybwwbryyr", "ybbybwwbryyr", "yyyybbbbrrrr", "bbbbrrrryyyy", "brrbryyrywwy", "brrbryyrywwy", "bbbbrrrryyyy")
+lanes = 4
+tray = 3
+charge = 10
+seed = 2705
+
+[sub_resource type="Resource" id="Resource_bl6vt"]
+script = ExtResource("1_rro81")
+title = "Rainbow"
+rows = PackedStringArray("...rrrrrr...", "..rrrrrrrr..", ".rroooooorr.", "rrooyyyyoorr", "rooyyggyyoor", "royyggggyyor", "royg....gyor", "royg....gyor", "royg....gyor", "wwwg....gwww", "wwwww..wwwww", ".www....www.")
+lanes = 3
+tray = 4
+charge = 10
+seed = 2742
+
 [resource]
 script = ExtResource("2_gnmkq")
 colors = PackedColorArray(0.9372549, 0.3254902, 0.3137255, 1, 1, 0.627451, 0.2509804, 1, 1, 0.84705883, 0.3019608, 1, 0.36078432, 0.77254903, 0.41960785, 1, 0.30980393, 0.56078434, 0.9411765, 1, 0.6784314, 0.43529412, 0.9098039, 1, 0.9490196, 0.9490196, 0.9607843, 1, 0.6039216, 0.41568628, 0.26666668, 1)
-levels = Array[ExtResource("1_rro81")]([SubResource("Resource_1qx1x"), SubResource("Resource_4v1iq"), SubResource("Resource_0xkj4"), SubResource("Resource_vl1sd"), SubResource("Resource_5nekp"), SubResource("Resource_pc60l"), SubResource("Resource_fc1hj"), SubResource("Resource_26okk"), SubResource("Resource_3sqqg"), SubResource("Resource_6sqvv"), SubResource("Resource_u62op"), SubResource("Resource_24ueq")])
+levels = Array[ExtResource("1_rro81")]([SubResource("Resource_1qx1x"), SubResource("Resource_4v1iq"), SubResource("Resource_0xkj4"), SubResource("Resource_vl1sd"), SubResource("Resource_5nekp"), SubResource("Resource_pc60l"), SubResource("Resource_fc1hj"), SubResource("Resource_26okk"), SubResource("Resource_3sqqg"), SubResource("Resource_6sqvv"), SubResource("Resource_u62op"), SubResource("Resource_24ueq"), SubResource("Resource_7yme7"), SubResource("Resource_2u6yx"), SubResource("Resource_58n3v"), SubResource("Resource_77ish"), SubResource("Resource_so1bq"), SubResource("Resource_hgojw"), SubResource("Resource_41swd"), SubResource("Resource_aqwfh"), SubResource("Resource_vdgsc"), SubResource("Resource_ognkr"), SubResource("Resource_hihgm"), SubResource("Resource_56mhf"), SubResource("Resource_tabpb"), SubResource("Resource_5avuf"), SubResource("Resource_l37cq"), SubResource("Resource_uxijt"), SubResource("Resource_vnup8"), SubResource("Resource_e0n4i"), SubResource("Resource_a8rga"), SubResource("Resource_jkvkh"), SubResource("Resource_ly2jb"), SubResource("Resource_di27s"), SubResource("Resource_gyq8e"), SubResource("Resource_jiagv"), SubResource("Resource_5wbm6"), SubResource("Resource_c1u2r"), SubResource("Resource_4ppsy"), SubResource("Resource_fruxk"), SubResource("Resource_6lmcq"), SubResource("Resource_cx5la"), SubResource("Resource_u2y6f"), SubResource("Resource_oyd1m"), SubResource("Resource_xitvs"), SubResource("Resource_kds1q"), SubResource("Resource_24xrh"), SubResource("Resource_bl6vt")])

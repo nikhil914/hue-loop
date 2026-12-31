@@ -35,7 +35,14 @@ Conveyor colour-sort puzzle. A picture of coloured tiles sits in the middle of t
 
 ### Content
 
-12 original pictures (heart, leaf, fish, mushroom, rocket, cup, sun, house, cat face, boat, flower, key). Boards grow from 8x8 to 12x12, tray shrinks from 5 to 4, lanes grow from 2 to 4. Pinned tiles from level 5.
+48 original pictures in four packs of 12 by index. Saves store stars by index, so only ever append.
+
+- 1 to 12: heart, leaf, fish, mushroom, rocket, cup, sun, house, cat face, boat, flower, key. Boards grow from 8x8 to 12x12, tray shrinks from 5 to 4, lanes grow from 2 to 4. Pinned tiles from level 5.
+- 13 to 24: apple, pear, duck, tulip, umbrella, balloon, cherry, cactus, gift, whale, ice cream, butterfly. Tray of 5.
+- 25 to 36: bee, crab, pineapple, fox, watermelon, car, teapot, snail, dinosaur, donut, penguin, owl. Tray of 4.
+- 37 to 48: planet, peacock, clown, parrot, lighthouse, turtle, castle, robot, train, night sky, quilt, rainbow. Tray of 4, or 3 on castle, night sky and quilt.
+
+Lanes, tray, charge and seed of 13 to 48 were picked by simulated play: a player who picks at random 35% of the time wins all or nearly all rounds on 13 to 41 and 75 to 87% on 42 to 48. Every one can be won by following the hints, and three stars are reachable on each. The daily picture deals its rollers again when the hint picker cannot win a shuffle.
 
 Full design brief: [docs/new-games/build-prompt.md](https://github.com/nikhil914/rolling-towers/blob/main/docs/new-games/build-prompt.md) (section "Game 1"). Market reasoning: [docs/new-games/trend-research.md](https://github.com/nikhil914/rolling-towers/blob/main/docs/new-games/trend-research.md).
 
@@ -52,7 +59,7 @@ All paths are relative to the repository root.
 | `view/` | Thin views that draw rules state and forward input: `hue_view.gd` (game screen, owns the game and its clock), `hue_stage.gd` (board drawer interface), `hue_stage_3d.gd` (3D workbench in a SubViewport), `hue_stage_2d.gd` (flat board, the Simple board setting), `mesh_kit.gd` (meshes built in code), `hue_hero.gd` (3D title art), `hue_queue.gd`, `hue_roller_button.gd`, `hue_picture.gd`, `hue_art.gd`, `hue_help.gd`, `hue_help_diagram.gd` |
 | `data/` | Balance: `levels.tres` (HueLevelSet, written by `tools/make_levels.gd`) |
 | `tools/` | `make_levels.gd` regenerates the balance data. Run with `godot --headless --path . -s res://tools/make_levels.gd`. The tuning tables live at the top of that script. `test.sh`, `build_apk.sh` and `shot.sh` (+ `shot.gd`) run the tests, export the APK and take screenshots. `matrix.sh` saves the visual check set: looks, Graphics levels, symbols, wipe, tray, win and both phone shapes. `perf.sh` counts draw calls and primitives on each Graphics level |
-| `tests/unit/` | GUT tests (113): `test_back_gate.gd` (5), `test_release_setup.gd` (4, version codes, permissions, privacy link, licences), `test_hue_board.gd` (9), `test_hue_game.gd` (11), `test_hue_coach.gd` (7), `test_hue_hint.gd` (5), `test_hue_view.gd` (8), `test_progress.gd` (6), `test_hue_stage.gd` (12), `test_safe_area.gd` (5), `test_result_sheet.gd` (1), `test_hue_looks.gd` (6), `test_effects_clock.gd` (3), `test_quality_watch.gd` (6), `test_hue_daily.gd` (6, includes 400 days of dailies won by the hint picker), `test_hue_streak.gd` (7), `test_hue_goals.gd` (4), `test_hue_journal.gd` (8, includes loading a 1.1.0 save) |
+| `tests/unit/` | GUT tests (116): `test_back_gate.gd` (5), `test_release_setup.gd` (4, version codes, permissions, privacy link, licences), `test_hue_board.gd` (9), `test_hue_game.gd` (14), `test_hue_coach.gd` (7), `test_hue_hint.gd` (5), `test_hue_view.gd` (8), `test_progress.gd` (6), `test_hue_stage.gd` (12), `test_safe_area.gd` (5), `test_result_sheet.gd` (1), `test_hue_looks.gd` (6), `test_effects_clock.gd` (3), `test_quality_watch.gd` (6), `test_hue_daily.gd` (6, includes 400 days of dailies won by the hint picker), `test_hue_streak.gd` (7), `test_hue_goals.gd` (4), `test_hue_journal.gd` (8, includes loading a 1.1.0 save) |
 | `kit/` | Shell shared with the other small games, first copied from [`apps/_kit/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/_kit) in rolling-towers and now kept here: `save.gd` (JSON save in `user://save.json`), `sfx.gd` (synthesised tones and haptics), `shell.gd` (title, level grid, settings, results, daily host, Android back), `back_gate.gd` (one step per Back press on Android), `effects_clock.gd` (hit stop and shake), `quality_watch.gd` (Auto graphics level), `ui.gd`, `star_row.gd`, `icon_button.gd`, `loop_logo.gd`, `progress.gd`, Fredoka font and its OFL licence |
 | `icon/` | `icon_192.png`, adaptive `foreground.png` and `background.png` (432x432) |
 
@@ -115,7 +122,7 @@ Keep the package name and the signing key. Android only installs an update over 
 
 ## Open ideas
 
-- More picture packs.
+- More pictures after 48.
 - A level editor that writes the ASCII picture format.
 - Art pass for rollers and the belt (currently `_draw()` shapes).
 

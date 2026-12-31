@@ -72,7 +72,7 @@ static func need_text(id: String) -> String:
 		"stars":
 			return "Earn %d stars" % n
 		"gallery":
-			return "Clean %d pictures" % n if n < 12 else "Clean all 12 pictures"
+			return "Clean %d different pictures" % n
 		"points":
 			return "All daily goals done on %d days" % n if n > 1 else "All daily goals done once"
 		"best_streak":
