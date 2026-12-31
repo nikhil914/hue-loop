@@ -1,0 +1,6 @@
+A new look and 36 new pictures.
+- 48 pictures in four packs, up from 12.
+- New look on every page, with tabs and a level map.
+- Fixed: settings and other long pages now scroll from any button or row.
+- Winning runs, praise for long wipes and a fast finish.
+- Two new looks to earn, new win effects and sounds.

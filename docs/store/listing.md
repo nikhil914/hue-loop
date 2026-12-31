@@ -27,11 +27,11 @@ HOW IT PLAYS
 - Gray pinned tiles block the way until everything next to them is gone.
 
 WHAT'S INSIDE
-- 12 pictures to clean, from a simple heart to a crowded 12 by 12 board.
+- 48 pictures to clean, from a simple heart to a crowded 12 by 12 board.
 - A daily puzzle: one of the pictures, turned or mirrored and dealt new rollers, the same for everyone that day. The last 7 days stay open for practice.
 - A forgiving streak: up to two freezes cover days you miss.
 - Three small goals each day.
-- 12 looks for the belt, rollers, tiles and backdrop. Four are yours from the start, eight are earned by playing.
+- 14 looks for the belt, rollers, tiles and backdrop. Four are yours from the start, ten are earned by playing.
 - 12 achievements, a gallery and a stats page.
 - Three stars to earn on every picture, and hints that never cost stars.
 
@@ -50,7 +50,7 @@ For the first release, in the release notes box of the test track and of product
 ```
 <en-US>
 First release on Google Play.
-- 12 pictures to wipe clean on a 3D board.
+- 48 pictures to wipe clean on a 3D board.
 - A daily puzzle, a streak and three daily goals.
 - Looks to earn, achievements and a gallery.
 - Works offline, no ads.
@@ -77,7 +77,7 @@ First release on Google Play.
 | Feature graphic | feature-graphic.png | 1024 x 500, no alpha |
 | Phone screenshots | screenshot-1 to 6 | 1080 x 1920, 9:16 portrait, no alpha (2 to 8 needed) |
 
-Keep screenshot 1 first: it shows the board mid-play. All of them come from real play of 1.2.0. To redraw them:
+Keep screenshot 1 first: it shows the board mid-play. All of them come from real play of 1.2.0, so they show the look before 1.4.0. To redraw them:
 
 ```sh
 tools/store.sh /tmp/store                              # screenshots; overwrites the local save
