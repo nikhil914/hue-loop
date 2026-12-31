@@ -114,11 +114,24 @@ Keep the package name and the signing key. Android only installs an update over 
 - Graphics levels: High (shadows, MSAA 2x, full scale), Balanced (no sun shadows, 0.85 scale), Saver (no MSAA, 0.7 scale, no idle motion), Simple board. Auto starts on High and steps down when the 90th percentile frame time stays over 20 ms for 3 s; on Saver it offers the Simple board once.
 - Feel: `EffectsClock` runs hit stop and trauma shake for the board only; the game step clock and `Engine.time_scale` are never touched. Haptics are named patterns in `kit/sfx.gd`, never over 30 ms a pulse.
 - Debug builds: tap the version in Settings five times for an fps, draw call and primitive overlay.
-- Menus run at 30 fps, the play screen at 60.
+- Menus run at 60 fps while touched and rest at 30, the play screen runs at 60.
 - First launch opens straight into picture 1. Daily, goals, looks and stats appear after the first win.
 - New settings keys: `graphics` (auto, high, balanced, saver, simple), `auto_level`, `simple_offered`, `shake` (full, low, off), `perf_overlay`.
 - New save keys, all with defaults so 1.1 saves load unchanged: `daily_results` (by date, 60 days), `streak`, `goals`, `looks`, `stats`, `best_rollers`, `fails`, `hint_offered`, `last_open`.
 - `tools/perf.sh` prints draw calls and primitives for three states; `tools/screens.sh` writes the screenshot set.
+
+## Modern UI and runs
+
+Research and the brief this follows: `docs/modern-ui-prompt.md`. Pictures: `docs/screens/modern/`.
+
+- Look: tokens and widgets in `kit/ui.gd`, raised buttons in `kit/candy_box.gd`, page gradient in `kit/page_back.gd`. The equipped backdrop look tints the whole play page. The 3D board renders on a transparent viewport over it.
+- Pages: `Shell._show_page` puts content in a `TouchScroll`, which lets a drag start on any button or card. Use it for every new page; a plain `ScrollContainer` goes dead under buttons. After adding rows to an open page, call `TouchScroll.pass_touches`.
+- Tabs: `kit/nav_bar.gd` on home, levels, gallery, looks and awards, once the first star is earned. Settings opens from the gear on home.
+- Level map: `kit/level_map.gd`. Packs of 12 by index and the Tricky and Hard tags come from `rules/hue_packs.gd`. Any level count works.
+- Winning run: `rules/hue_run.gd`, save key `run` (`current`, `best`). Practice rounds do not count, restarts cost nothing, a loss steps back to the mark below. 3, 5 and 10 wins give extra hints; best run unlocks Ember and Sunset.
+- Final rush: `HueHint.will_finish` runs the riding rollers ahead on a copy. If they clean the picture, the belt doubles its speed.
+- Praise words at 4, 6, 8 and 10 tiles in one lap: `view/hue_praise.gd`.
+- Tests: `test_touch_scroll.gd` (7), `test_hue_run.gd` (11).
 
 ## Open ideas
 
