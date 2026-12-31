@@ -27,6 +27,24 @@ static func best(game: HueGame) -> Dictionary:
 	return best_move
 
 
+## True when following the hints from the start, one roller at a time, clears the picture.
+static func can_win(level: HueLevel, letters: String) -> bool:
+	var g: HueGame = HueGame.new(level, letters)
+	var moves: int = 500
+	while moves > 0 and g.state == HueGame.State.PLAYING:
+		moves -= 1
+		var m: Dictionary = best(g)
+		if m.is_empty():
+			return false
+		if m["from"] == "lane":
+			g.launch_lane(m["index"])
+		else:
+			g.launch_tray(m["index"])
+		while g.state == HueGame.State.PLAYING and not g.belt.is_empty():
+			g.step()
+	return g.state == HueGame.State.WON
+
+
 ## Score: wiped tiles first, then an empty roller, then a smaller tray. Losing is worst.
 static func _score(game: HueGame, from: String, index: int) -> float:
 	var g: HueGame = copy(game)

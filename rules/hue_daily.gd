@@ -2,11 +2,14 @@ class_name HueDaily
 extends RefCounted
 ## Daily picture: the same picture for everyone on a local date, offline. One of the pictures,
 ## turned or mirrored by the date seed, with its rollers shuffled by that seed. Lanes, tray,
-## belt and charge stay as the picture has them, so the rules are unchanged.
+## belt and charge stay as the picture has them, so the rules are unchanged. A shuffle the hint
+## picker cannot win is dealt again.
 
 const KEEP_DAYS: int = 60
 const ARCHIVE_DAYS: int = 7
 const SEC_PER_DAY: int = 86400
+## Shuffles tried before a day settles for one the hint picker cannot win.
+const SHUFFLES: int = 6
 
 
 static func key_of(date: Dictionary) -> String:
@@ -46,7 +49,10 @@ static func make(set_: HueLevelSet, key: String) -> HueLevel:
 	lvl.tray = base.tray
 	lvl.belt = base.belt
 	lvl.charge = base.charge
-	lvl.seed = rng.randi_range(1, 1000000)
+	for k: int in SHUFFLES:
+		lvl.seed = rng.randi_range(1, 1000000)
+		if HueHint.can_win(lvl, set_.letters):
+			break
 	return lvl
 
 
