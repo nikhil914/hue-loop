@@ -108,7 +108,7 @@ func test_stars_drop_when_tray_used() -> void:
 
 func test_all_shipped_levels_parse() -> void:
 	var set: HueLevelSet = load("res://data/levels.tres")
-	assert_eq(set.levels.size(), 12)
+	assert_eq(set.levels.size(), 48)
 	for lvl: HueLevel in set.levels:
 		var g: HueGame = HueGame.new(lvl, set.letters)
 		var total: int = 0
@@ -160,3 +160,31 @@ func test_bot_wins_every_shipped_level() -> void:
 					continue
 			g.step()
 		assert_eq(g.state, HueGame.State.WON, "%s: tray peak %d" % [lvl.title, g.most_in_tray])
+
+
+## The first pack predates this check: Cup needs two rollers riding at once.
+func test_following_hints_wins_every_later_picture() -> void:
+	var set: HueLevelSet = load("res://data/levels.tres")
+	for lvl: HueLevel in set.levels.slice(12):
+		assert_true(HueHint.can_win(lvl, set.letters), lvl.title)
+
+
+## Saves store stars by index, so shipped pictures never move.
+func test_first_pack_keeps_its_order() -> void:
+	var set: HueLevelSet = load("res://data/levels.tres")
+	var titles: PackedStringArray = PackedStringArray()
+	for i: int in 12:
+		titles.append(set.levels[i].title)
+	assert_eq(", ".join(titles), "Heart, Leaf, Fish, Mushroom, Rocket, Cup, Sun, House, Cat, Boat, Flower, Key")
+
+
+func test_shipped_pictures_are_well_formed() -> void:
+	var set: HueLevelSet = load("res://data/levels.tres")
+	var seen: Dictionary = {}
+	for lvl: HueLevel in set.levels:
+		assert_false(seen.has(lvl.title), "%s appears once" % lvl.title)
+		seen[lvl.title] = true
+		assert_between(lvl.rows.size(), 7, 13, lvl.title)
+		for row: String in lvl.rows:
+			assert_eq(row.length(), lvl.rows[0].length(), "%s has even rows" % lvl.title)
+			assert_lte(row.length(), 12, lvl.title)

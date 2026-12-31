@@ -15,7 +15,7 @@ const LIST: Dictionary = {
 	"hint_free": ["On my own", "nohint_wins", [10, 50, 150], "Win %d pictures without a hint"],
 	"calm": ["Calm hands", "empty_tray_wins", [1], "Win without using the tray once"],
 	"big": ["Big canvas", "wide_clears", [1], "Clean a picture 12 tiles wide"],
-	"gallery": ["Full gallery", "gallery", [12], "Clean all 12 pictures"],
+	"gallery": ["Full gallery", "gallery", [12, 24, 48], "Clean %d different pictures"],
 }
 const ROMAN: PackedStringArray = ["", "I", "II", "III"]
 
