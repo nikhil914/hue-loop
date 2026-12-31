@@ -70,6 +70,23 @@ static func _score(game: HueGame, from: String, index: int) -> float:
 	return score
 
 
+## True when the rollers already riding clean the picture with nothing more sent out.
+static func will_finish(game: HueGame) -> bool:
+	if game.state != HueGame.State.PLAYING or game.belt.is_empty():
+		return false
+	var paint: int = 0
+	for r: HueGame.Roller in game.belt:
+		paint += r.charge
+	if paint < game.board.tiles_left():
+		return false
+	var g: HueGame = copy(game)
+	var guard: int = g.board.stop_count() + 1
+	while guard > 0 and g.state == HueGame.State.PLAYING and not g.belt.is_empty():
+		g.step()
+		guard -= 1
+	return g.state == HueGame.State.WON
+
+
 ## Deep copy of a game: board, lanes, tray and belt rollers.
 static func copy(game: HueGame) -> HueGame:
 	var g: HueGame = HueGame.new(HueLevel.new(), "")

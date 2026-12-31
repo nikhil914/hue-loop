@@ -5,7 +5,7 @@ extends VBoxContainer
 
 signal finished(won: bool, stars: int, text: String)
 
-const LANE_H: int = 170
+const LANE_H: int = 176
 const SLOT: int = Ui.TOUCH
 const QUEUE_H: int = 72
 ## Room for two lines, always kept, so a tip or toast never moves the board.
@@ -20,6 +20,8 @@ const HINTS_PER_TRY: int = 3
 const RUN_GAP: float = 1.0
 const SAY_GAP: float = 1.5
 const FAST_FACTOR: float = 0.55
+## Belt speed-up once the riding rollers are sure to finish the picture.
+const RUSH_FACTOR: float = 0.5
 const LANE_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4]
 const TRAY_KEYS: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T]
 
@@ -30,13 +32,15 @@ var level_index: int = 0
 var colors: PackedColorArray
 var step_seconds: float = 0.07
 var hints_left: int = HINTS_PER_TRY
+## Hints on top of the usual three, from a winning run.
+var extra_hints: int = 0
 ## Offer the hint in a kind line when this picture was lost a few times in a row.
 var stuck_hint: bool = false
 
 var board: HueStage
-var progress: ProgressBar
-var progress_label: Label
-var belt_label: Label
+var progress: Meter
+var belt_pips: BeltPips
+var praise: HuePraise
 var message: Label
 var tray_label: Label
 var live: Label
@@ -64,6 +68,7 @@ var _pulse_hint: float = 0.0
 var _watch: QualityWatch
 var _offer: Control
 var _lap: Dictionary = {}
+var _rush: bool = false
 
 ## Play record for the results sheet, goals and stats.
 var launches: int = 0
@@ -85,38 +90,30 @@ func setup(lvl: HueLevel, set_: HueLevelSet, index: int = 0) -> void:
 func _ready() -> void:
 	add_theme_constant_override("separation", Ui.GAP_M)
 	_reduce = Save.flag("reduce_motion", false)
+	hints_left = HINTS_PER_TRY + extra_hints
 	_build()
 	_refresh()
 	_intro_tips()
 
 
 func _build() -> void:
-	var hud: HBoxContainer = Ui.hbox(Ui.GAP_M)
-	var bar_box: Control = Control.new()
-	bar_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar_box.custom_minimum_size = Vector2(0, 64)
-	progress = ProgressBar.new()
-	progress.show_percentage = false
-	progress.set_anchors_preset(Control.PRESET_FULL_RECT)
-	progress.max_value = game.board.tiles_left()
-	progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_box.add_child(progress)
-	progress_label = Ui.label("", Ui.FONT_SMALL, Ui.TEXT)
-	progress_label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	progress_label.add_theme_color_override("font_outline_color", Ui.BG)
-	progress_label.add_theme_constant_override("outline_size", 8)
-	bar_box.add_child(progress_label)
-	hud.add_child(bar_box)
-	belt_label = Ui.label("", Ui.FONT_SMALL, Ui.MUTED)
-	belt_label.custom_minimum_size = Vector2(250, 0)
-	belt_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	hud.add_child(belt_label)
+	var hud: HBoxContainer = Ui.hbox(Ui.GAP)
+	progress = Meter.make(0, game.board.tiles_left(), Ui.GO, 64)
+	progress.font_size = Ui.FONT_SMALL
+	progress.glide = not _reduce
+	hud.add_child(progress)
+	belt_pips = BeltPips.new()
+	belt_pips.total = game.belt_size
+	belt_pips.custom_minimum_size = Vector2(maxi(150, game.belt_size * 40 + 30), 64)
+	hud.add_child(belt_pips)
 	add_child(hud)
 
 	board = _make_stage()
 	add_child(board)
 
-	message = Ui.label("", Ui.FONT_SMALL, Ui.MUTED)
+	message = Ui.strong("", Ui.FONT_SMALL, Ui.MUTED)
+	message.add_theme_color_override("font_outline_color", Color(Ui.INK, 0.6))
+	message.add_theme_constant_override("outline_size", 8)
 	message.max_lines_visible = 2
 	message.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var message_slot: Control = Control.new()
@@ -125,10 +122,10 @@ func _build() -> void:
 	message_slot.add_child(message)
 	add_child(message_slot)
 
-	var tray_row: HBoxContainer = Ui.hbox(Ui.GAP_M)
+	var tray_row: HBoxContainer = Ui.hbox(12)
 	tray_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	tray_label = Ui.label("", Ui.FONT_TINY, Ui.MUTED)
-	tray_label.custom_minimum_size = Vector2(170, 0)
+	tray_label = Ui.strong("", Ui.FONT_TINY, Ui.MUTED)
+	tray_label.custom_minimum_size = Vector2(150, 0)
 	tray_row.add_child(tray_label)
 	for i: int in game.tray_size:
 		var b: HueRollerButton = HueRollerButton.new()
@@ -140,7 +137,15 @@ func _build() -> void:
 		b.pressed.connect(func() -> void: _try_tray(idx))
 		tray_row.add_child(b)
 		tray_buttons.append(b)
-	add_child(tray_row)
+	var tray_card: PanelContainer = Ui.panel(Color(Ui.INK, 0.42))
+	var tray_box: StyleBoxFlat = Ui.box(Color(Ui.INK, 0.42), 44)
+	tray_box.content_margin_left = 14
+	tray_box.content_margin_right = 14
+	tray_box.content_margin_top = 12
+	tray_box.content_margin_bottom = 12
+	tray_card.add_theme_stylebox_override("panel", tray_box)
+	tray_card.add_child(tray_row)
+	add_child(tray_card)
 
 	var lanes_row: HBoxContainer = Ui.hbox(Ui.GAP_M)
 	for i: int in game.lanes.size():
@@ -212,6 +217,9 @@ func _make_stage() -> HueStage:
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.focus_mode = Control.FOCUS_NONE
+	praise = HuePraise.new()
+	praise.calm = _reduce
+	s.add_child(praise)
 	return s
 
 
@@ -274,7 +282,12 @@ func _close_offer() -> void:
 
 
 func _step_time() -> float:
-	return step_seconds * (FAST_FACTOR if Save.flag("fast", false) else 1.0)
+	return step_seconds * (FAST_FACTOR if Save.flag("fast", false) else 1.0) * (RUSH_FACTOR if _rush else 1.0)
+
+
+## Share of the picture wiped so far, 0 to 100. Rounded down, so 100 means clean.
+func percent_cleaned() -> int:
+	return floori(100.0 * (progress.max_value - game.board.tiles_left()) / progress.max_value)
 
 
 func _process(delta: float) -> void:
@@ -385,6 +398,10 @@ func _count_lap_wipes() -> int:
 		chain = maxi(chain, n)
 		best_lap = maxi(best_lap, n)
 		board.on_roller_wipe(r, n)
+		if HuePraise.word(n) != "":
+			praise.cheer(HuePraise.word(n), board.size * Vector2(0.5, 0.42), colors[r.colour])
+			Sfx.play("coin", Sfx.semitone(n))
+			Sfx.haptic("select")
 	_charges.clear()
 	return chain
 
@@ -432,6 +449,8 @@ func _launched(b: HueRollerButton, r: HueGame.Roller, cells: PackedInt32Array) -
 			lb.highlighted = false
 	_after_change(cells)
 	_show_message()
+	if not _rush and HueHint.will_finish(game):
+		_rush = true
 
 
 func _refuse(b: HueRollerButton, block: HueCoach.Block) -> void:
@@ -496,8 +515,9 @@ func _intro_tips() -> void:
 func _refresh() -> void:
 	var left: int = game.board.tiles_left()
 	progress.value = progress.max_value - left
-	progress_label.text = "%d tiles left" % left if left != 1 else "1 tile left"
-	belt_label.text = "Belt %d/%d" % [game.belt.size(), game.belt_size]
+	progress.text = "%d tiles left" % left if left != 1 else "1 tile left"
+	progress.accessibility_name = progress.text
+	belt_pips.used = game.belt.size()
 	var pressure: int = HueCoach.tray_pressure(game)
 	tray_label.text = HueCoach.tray_text(game)
 	var tray_colors: Array[Color] = [Ui.MUTED, Ui.WARN, Ui.WARN]
@@ -589,7 +609,7 @@ func toggle_speed() -> void:
 func restart() -> void:
 	game = HueGame.new(level, level_set.letters)
 	board.reset_game(game)
-	hints_left = HINTS_PER_TRY
+	hints_left = HINTS_PER_TRY + extra_hints
 	launches = 0
 	pins_freed = 0
 	best_lap = 0
@@ -600,6 +620,7 @@ func restart() -> void:
 	_ended = false
 	_launched_once = false
 	_overflow = null
+	_rush = false
 	_clear_hint()
 	if level_index >= 0:
 		Save.bump("plays", level_index)

@@ -75,22 +75,25 @@ func _pulse(ms: int, amp: float) -> void:
 	Input.vibrate_handheld(ms, amp)
 
 
+## A struck bar: the note with two fading overtones and a short mallet click.
 func _make_tone(from_hz: float, to_hz: float, seconds: float) -> AudioStreamWAV:
-	var count: int = int(MIX_RATE * seconds)
+	# The ring outlasts the glide, so short tones still sound like an instrument.
+	var length: float = seconds + 0.16
+	var count: int = int(MIX_RATE * length)
 	var bytes: PackedByteArray = PackedByteArray()
 	bytes.resize(count * 2)
 	var phase: float = 0.0
 	for i: int in count:
-		var k: float = float(i) / float(count)
-		var hz: float = lerpf(from_hz, to_hz, k)
-		phase += TAU * hz / MIX_RATE
-		var env: float = minf(1.0, k * 40.0) * (1.0 - k)
-		var s: float = (sin(phase) * 0.7 + signf(sin(phase)) * 0.15) * env
-		# Soft click on top of the body tone for the first few milliseconds.
-		var tick: float = float(i) / MIX_RATE
-		if tick < 0.008:
-			s += sin(float(i) * 12.9898) * 0.22 * (1.0 - tick / 0.008)
-		bytes.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 32000.0))
+		var t: float = float(i) / MIX_RATE
+		var k: float = minf(t / seconds, 1.0)
+		phase += TAU * lerpf(from_hz, to_hz, k) / MIX_RATE
+		var env: float = minf(1.0, t * 400.0) * exp(-t * 3.2 / length) * minf(1.0, (length - t) * 60.0)
+		var s: float = sin(phase) * 0.62
+		s += sin(phase * 2.0) * 0.2 * exp(-t * 14.0)
+		s += sin(phase * 3.93) * 0.22 * exp(-t * 38.0)
+		if t < 0.006:
+			s += sin(float(i) * 12.9898) * 0.16 * (1.0 - t / 0.006)
+		bytes.encode_s16(i * 2, int(clampf(s * env, -1.0, 1.0) * 30000.0))
 	var wav: AudioStreamWAV = AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = MIX_RATE

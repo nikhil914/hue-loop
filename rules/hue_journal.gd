@@ -14,6 +14,7 @@ static func ensure(data: Dictionary) -> void:
 	if not (data.get("hint_offered") is Array):
 		data["hint_offered"] = []
 	data["streak"] = HueStreak.read(data.get("streak"))
+	data["run"] = HueRun.read(data.get("run"))
 	data["last_open"] = int(data.get("last_open", -1))
 
 
@@ -51,6 +52,7 @@ static func progress(data: Dictionary) -> Dictionary:
 		"gallery": gallery(data),
 		"points": int((data.get("stats", {}) as Dictionary).get("goal_sets", 0)),
 		"best_streak": int((data.get("streak", {}) as Dictionary).get("best", 0)),
+		"best_run": int(HueRun.read(data.get("run"))["best"]),
 	}
 
 
@@ -129,6 +131,16 @@ static func record(data: Dictionary, info: Dictionary, today_key: String) -> Dic
 			report["best"] = int(bests[key])
 		else:
 			fails[key] = int(fails.get(key, 0)) + 1
+
+	var run: Dictionary = data["run"]
+	report["run_before"] = int(run["current"])
+	if not practice:
+		if won:
+			HueRun.win(run)
+		else:
+			HueRun.lose(run)
+	report["run"] = int(run["current"])
+	report["next_before"] = HueLooks.next_unlock(before_prog)
 
 	var goals: Dictionary = HueGoals.for_day(data["goals"], today_key)
 	var done: PackedStringArray = PackedStringArray()

@@ -57,8 +57,6 @@ const LIGHT_SHADOWED: Vector2 = Vector2(0.5, 0.2)
 const LIGHT_PLAIN: Vector2 = Vector2(0.95, 0.42)
 const KEY_COLOR: Color = Color("#fff7ec")
 const FILL_COLOR: Color = Color("#dfe6f5")
-## Ui.BG as fed to the backdrop: the renderer's quick sRGB curve shows darks about three steps low.
-const PAGE: Color = Color("#1a1d26")
 const BELT_SHADER: String = """
 shader_type spatial;
 render_mode cull_disabled;
@@ -95,20 +93,6 @@ void fragment() {
 	ALBEDO = vec3(1.0, 0.97, 0.9) * band * band * strength;
 }
 """
-const BACK_SHADER: String = """
-shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-uniform vec4 top_color : source_color;
-uniform vec4 bottom_color : source_color;
-uniform vec4 page_color : source_color;
-void fragment() {
-	// Melts into the page at the edges, so the board has no box round it.
-	vec2 p = min(SCREEN_UV, 1.0 - SCREEN_UV);
-	float inside = smoothstep(0.0, 0.2, p.x) * smoothstep(0.0, 0.26, p.y);
-	ALBEDO = mix(page_color.rgb, mix(top_color.rgb, bottom_color.rgb, UV.y), inside);
-}
-"""
-
 var quality: String = "high"
 var looks: Dictionary = HueLooks.defaults()
 var stamp_text: String = ""
@@ -123,7 +107,6 @@ var _over: Control
 var _cam: Camera3D
 var _sun: DirectionalLight3D
 var _env: Environment
-var _backdrop: MeshInstance3D
 var _board: Node3D
 var _bench: MeshInstance3D
 var _slab: MeshInstance3D
@@ -152,7 +135,6 @@ var _m_fx: StandardMaterial3D
 var _m_belt: ShaderMaterial
 var _m_blob: ShaderMaterial
 var _m_gloss: ShaderMaterial
-var _m_back: ShaderMaterial
 var _tints: Dictionary = {}
 
 var _w: int = 0
@@ -210,6 +192,8 @@ func _ready() -> void:
 	_make_materials()
 	_view = SubViewport.new()
 	_view.own_world_3d = true
+	# The page shows through, so the board has no box round it.
+	_view.transparent_bg = true
 	_view.msaa_3d = q[1]
 	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_view.handle_input_locally = false
@@ -254,10 +238,6 @@ func _make_materials() -> void:
 	_m_belt.set_shader_parameter("edge_color", (_style["belt_edge"] as Color).lightened(0.16))
 	_m_blob = _shader_material(BLOB_SHADER)
 	_m_gloss = _shader_material(GLOSS_SHADER)
-	_m_back = _shader_material(BACK_SHADER)
-	_m_back.set_shader_parameter("top_color", _style["back_top"])
-	_m_back.set_shader_parameter("bottom_color", _style["back_bottom"])
-	_m_back.set_shader_parameter("page_color", PAGE)
 
 
 static func _lit_material(rough: float, spec: float, rim: float) -> StandardMaterial3D:
@@ -294,8 +274,7 @@ static func light_rig(sun: DirectionalLight3D, env: Environment, shadows: bool) 
 
 func _build_world(shadows: bool) -> void:
 	_env = Environment.new()
-	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = _style["back_bottom"]
+	_env.background_mode = Environment.BG_CLEAR_COLOR
 	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	_env.glow_enabled = false
 	var we: WorldEnvironment = WorldEnvironment.new()
@@ -319,14 +298,6 @@ func _build_world(shadows: bool) -> void:
 	_cam.rotation = Vector3(-deg_to_rad(PITCH_DEG), 0.0, 0.0)
 	_cam.current = true
 	_view.add_child(_cam)
-	_backdrop = MeshInstance3D.new()
-	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2.ONE
-	_backdrop.mesh = quad
-	_backdrop.material_override = _m_back
-	_backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_backdrop.position = Vector3(0, 0, -55.0)
-	_cam.add_child(_backdrop)
 	_board = Node3D.new()
 	_view.add_child(_board)
 	# The bench and slab catch shadows; drawing them into the shadow map would add nothing.
@@ -616,8 +587,6 @@ func _layout() -> void:
 	_cam.size = maxf(2.0 * ex, vert * aspect) * 1.015
 	var target: Vector3 = Vector3(0, 0.12, 0.08)
 	_cam.position = target + Vector3(0, sin(p), cos(p)) * 20.0
-	var view_h: float = _cam.size / aspect
-	_backdrop.scale = Vector3(_cam.size * 1.2, view_h * 1.2, 1.0)
 	_over.queue_redraw()
 
 

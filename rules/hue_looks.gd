@@ -11,6 +11,7 @@ const ITEMS: Dictionary = {
 	"belt_rubber": ["belt", "Black rubber", "", 0],
 	"belt_navy": ["belt", "Night blue", "stars", 9],
 	"belt_plum": ["belt", "Deep plum", "gallery", 12],
+	"belt_ember": ["belt", "Ember", "best_run", 5],
 	"sleeve_wool": ["sleeve", "Wool", "", 0],
 	"sleeve_sponge": ["sleeve", "Sponge", "points", 2],
 	"sleeve_brush": ["sleeve", "Bristle brush", "points", 8],
@@ -20,24 +21,27 @@ const ITEMS: Dictionary = {
 	"back_warm": ["backdrop", "Workshop", "", 0],
 	"back_dusk": ["backdrop", "Dusk", "gallery", 6],
 	"back_mint": ["backdrop", "Mint", "best_streak", 7],
+	"back_sunset": ["backdrop", "Sunset", "best_run", 10],
 }
 
 ## Board slab under the tiles: every tile colour must stand out against it.
-const BASE: Color = Color("#1b1f2b")
+const BASE: Color = Color("#1d1838")
 
 const STYLE: Dictionary = {
 	"belt_rubber": {"belt": Color("#1f2229"), "belt_edge": Color("#3a3f4c")},
 	"belt_navy": {"belt": Color("#151b30"), "belt_edge": Color("#33406b")},
 	"belt_plum": {"belt": Color("#21142a"), "belt_edge": Color("#5a3a6e")},
+	"belt_ember": {"belt": Color("#2a120e"), "belt_edge": Color("#a8532f")},
 	"sleeve_wool": {"sleeve_rough": 0.92, "sleeve_rim": 0.35, "sleeve_bands": 0},
 	"sleeve_sponge": {"sleeve_rough": 0.72, "sleeve_rim": 0.15, "sleeve_bands": 1},
 	"sleeve_brush": {"sleeve_rough": 0.85, "sleeve_rim": 0.5, "sleeve_bands": 2},
 	"finish_matte": {"tile_rough": 0.7, "tile_spec": 0.35, "tile_lift": 0.04},
 	"finish_gloss": {"tile_rough": 0.3, "tile_spec": 0.6, "tile_lift": 0.04},
 	"finish_chalk": {"tile_rough": 0.95, "tile_spec": 0.2, "tile_lift": 0.15},
-	"back_warm": {"back_top": Color("#3b2f2a"), "back_bottom": Color("#191515"), "bench": Color("#5e3f2a")},
-	"back_dusk": {"back_top": Color("#2c2f57"), "back_bottom": Color("#141327"), "bench": Color("#463a55")},
-	"back_mint": {"back_top": Color("#24453f"), "back_bottom": Color("#0f1c1b"), "bench": Color("#4a5747")},
+	"back_warm": {"back_top": Color("#4f3bc4"), "back_bottom": Color("#1c1450"), "bench": Color("#c08347")},
+	"back_dusk": {"back_top": Color("#9a3a92"), "back_bottom": Color("#24124f"), "bench": Color("#8a6bc4")},
+	"back_mint": {"back_top": Color("#128f80"), "back_bottom": Color("#0c2f4a"), "bench": Color("#7fae62")},
+	"back_sunset": {"back_top": Color("#e8703f"), "back_bottom": Color("#5a1a55"), "bench": Color("#d08a4a")},
 }
 
 
@@ -57,7 +61,7 @@ static func name_of(id: String) -> String:
 	return String(ITEMS[id][1]) if ITEMS.has(id) else id
 
 
-## progress: {"stars", "gallery", "points", "best_streak"} as ints.
+## progress: {"stars", "gallery", "points", "best_streak", "best_run"} as ints.
 static func unlocked(id: String, progress: Dictionary) -> bool:
 	if not ITEMS.has(id):
 		return false
@@ -77,6 +81,8 @@ static func need_text(id: String) -> String:
 			return "All daily goals done on %d days" % n if n > 1 else "All daily goals done once"
 		"best_streak":
 			return "Reach a %d-day streak" % n
+		"best_run":
+			return "Win %d pictures in a row" % n
 	return "Owned"
 
 

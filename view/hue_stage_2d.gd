@@ -150,12 +150,12 @@ func _draw() -> void:
 	var b: HueBoard = game.board
 	var board_rect: Rect2 = Rect2(_origin, Vector2(b.w, b.h) * _cell)
 	var ring: Rect2 = board_rect.grow(_belt_off)
-	var frame: StyleBoxFlat = Ui.box(Color("#1d212d"), int(_belt_off * 1.1))
+	var frame: StyleBoxFlat = Ui.box(Color("#241a5c"), int(_belt_off * 1.1))
 	frame.border_color = Ui.LINE
 	frame.set_border_width_all(3)
 	draw_style_box(frame, ring.grow(_cell * 0.5))
 	_draw_treads(ring)
-	draw_style_box(Ui.box(Color("#2a3042"), int(_cell * 0.3)), board_rect.grow(_cell * 0.22))
+	draw_style_box(Ui.box(HueLooks.BASE, int(_cell * 0.3)), board_rect.grow(_cell * 0.22))
 	var gap: float = _cell * 0.06
 	var rad: int = int(_cell * 0.18)
 	for y: int in b.h:
