@@ -12,7 +12,7 @@ var colors: PackedColorArray
 
 
 func _draw() -> void:
-	var font: Font = get_theme_default_font()
+	var font: Font = Ui.bold()
 	var n: int = rollers.size() - 1
 	if n <= 0:
 		draw_string(font, Vector2(0, size.y * 0.5 + Ui.FONT_TINY * 0.35), "empty" if rollers.is_empty() else "last", HORIZONTAL_ALIGNMENT_CENTER, size.x, Ui.FONT_TINY, Ui.MUTED)

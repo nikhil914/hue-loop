@@ -17,8 +17,8 @@ func test_every_look_has_a_stated_play_condition() -> void:
 		if not HueLooks.unlocked(id, {}):
 			locked += 1
 			assert_ne(HueLooks.need_text(id), "Owned")
-	assert_eq(locked, 8)
-	var all: Dictionary = {"stars": 36, "gallery": 12, "points": 8, "best_streak": 7}
+	assert_eq(locked, 10)
+	var all: Dictionary = {"stars": 36, "gallery": 12, "points": 8, "best_streak": 7, "best_run": 10}
 	for id: String in HueLooks.ITEMS:
 		assert_true(HueLooks.unlocked(id, all), "%s reachable by play" % id)
 	assert_true(HueLooks.next_unlock(all).is_empty())

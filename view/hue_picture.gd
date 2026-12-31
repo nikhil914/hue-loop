@@ -8,6 +8,8 @@ var level_set: HueLevelSet
 var reveal: int = 2
 ## Gallery style: chunky bevelled tiles in a wooden frame.
 var framed: bool = false
+## Cells of an unfinished board, row by row. Wiped cells fade back to the silhouette.
+var cells: PackedInt32Array = PackedInt32Array()
 
 
 func _draw() -> void:
@@ -24,11 +26,11 @@ func _draw() -> void:
 	if framed:
 		var side: float = minf(size.x, size.y)
 		var frame: Rect2 = Rect2((size - Vector2(side, side)) * 0.5, Vector2(side, side))
-		var wood: StyleBoxFlat = Ui.box(Color("#5e3f2a"), int(side * 0.06))
-		wood.border_color = Color("#7d5639")
+		var wood: StyleBoxFlat = Ui.box(Color("#c08347"), int(side * 0.06))
+		wood.border_color = Color("#e6ad6c")
 		wood.border_width_top = 3
 		draw_style_box(wood, frame)
-		draw_style_box(Ui.box(Color("#1b1f2b"), int(side * 0.03)), frame.grow(-side * 0.08))
+		draw_style_box(Ui.box(HueLooks.BASE, int(side * 0.03)), frame.grow(-side * 0.08))
 		area = frame.grow(-side * 0.11)
 	var cell: float = minf(area.size.x / w, area.size.y / h)
 	var origin: Vector2 = area.position + (area.size - Vector2(w, h) * cell) * 0.5
@@ -46,8 +48,11 @@ func _draw() -> void:
 				col = Ui.LINE
 			elif reveal == 0:
 				col = Color(Ui.LINE, 0.35)
+			var wiped: bool = not cells.is_empty() and cells[y * w + x] == HueBoard.EMPTY
+			if wiped:
+				col = Color(Ui.LINE, 0.4)
 			var r: Rect2 = Rect2(origin + Vector2(x, y) * cell, Vector2(cell, cell)).grow(-cell * 0.06)
 			draw_rect(r, col)
-			if framed and reveal == 2:
+			if framed and reveal == 2 and not wiped:
 				draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.18)), Color(1, 1, 1, 0.22))
 				draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.78), Vector2(r.size.x, r.size.y * 0.22)), Color(0, 0, 0, 0.25))

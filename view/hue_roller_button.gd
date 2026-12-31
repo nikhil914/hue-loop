@@ -30,10 +30,10 @@ var last_free: bool = false:
 		last_free = v
 		queue_redraw()
 
-const WOOD: Color = Color("#553b29")
-const WOOD_DARK: Color = Color("#2c1f17")
-const WOOD_LIP: Color = Color("#2e1f15")
-const WOOD_EMPTY: Color = Color("#35271e")
+const FACE: Color = Color("#5d49c4")
+const GROOVE: Color = Color("#241a5c")
+const FACE_LIP: Color = Color("#2f2280")
+const FACE_EMPTY: Color = Color("#33287a")
 
 const PARK_TIME: float = 0.32
 const SQUASH_TIME: float = 0.2
@@ -81,19 +81,19 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# A raised wooden face on a dark lip, as one box. Pressing it closes the gap.
+	# A raised face on a dark lip, as one box. Pressing it closes the gap.
 	var sunk: bool = get_draw_mode() in [DRAW_PRESSED, DRAW_HOVER_PRESSED]
 	var rect: Rect2 = Rect2(0, Ui.LIP - 2 if sunk else 0, size.x, size.y - Ui.LIP)
 	var c: Vector2 = rect.get_center()
 	if _shake > 0.0:
 		c.x += sin(_shake * 90.0) * size.x * 0.05
-	var bg: StyleBoxFlat = Ui.scratch(WOOD if not disabled else WOOD_EMPTY, Ui.RADIUS)
-	bg.border_color = WOOD_LIP
+	var bg: StyleBoxFlat = Ui.scratch(FACE if not disabled else FACE_EMPTY, Ui.RADIUS)
+	bg.border_color = FACE_LIP
 	bg.border_width_bottom = 2 if sunk else Ui.LIP
 	draw_style_box(bg, rect.grow_side(SIDE_BOTTOM, bg.border_width_bottom))
-	# Slot or chute cut into the wood.
+	# Slot or chute cut into the face.
 	var inset: Rect2 = rect.grow(-size.y * 0.1) if slot_style else Rect2(rect.position + Vector2(size.x * 0.06, size.y * 0.22), Vector2(size.x * 0.88, size.y * 0.56))
-	var groove: StyleBoxFlat = Ui.scratch(WOOD_DARK, int(Ui.RADIUS * 0.7))
+	var groove: StyleBoxFlat = Ui.scratch(GROOVE, int(Ui.RADIUS * 0.7))
 	groove.border_color = Color(0, 0, 0, 0.35)
 	groove.border_width_top = 4
 	draw_style_box(groove, inset)

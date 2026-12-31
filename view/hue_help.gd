@@ -28,6 +28,8 @@ static func build(colors: PackedColorArray, pin_color: Color) -> VBoxContainer:
 		box.add_child(row)
 	box.add_child(Ui.label("Stars", Ui.FONT, Ui.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
 	box.add_child(Ui.label(star_rules(), Ui.FONT_TINY, Ui.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
+	if OS.has_feature("mobile"):
+		return box
 	box.add_child(Ui.label("Keys", Ui.FONT, Ui.TEXT, HORIZONTAL_ALIGNMENT_LEFT))
 	box.add_child(Ui.label("1 to 4 send a lane. Q W E R T send a tray slot. H hint. Shift+R restart. Esc back.", Ui.FONT_TINY, Ui.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	return box
